@@ -3,19 +3,18 @@
   "use strict";
 
   var TIERS = {
-    grit:   { name: "Grit",   points: 10,  emoji: "🪨" },
-    shale:  { name: "Shale",  points: 15,  emoji: "⬛" },
-    quartz: { name: "Quartz", points: 30,  emoji: "⬜" },
-    silver: { name: "Silver", points: 60,  emoji: "🔘" },
-    gold:   { name: "Gold",   points: 85,  emoji: "🟡" },
-    quirk:  { name: "Quirk",  points: 100, emoji: "💎" }
+    grit:   { name: "Grit",   points: 10,  css: "tier-grit" },
+    shale:  { name: "Shale",  points: 15,  css: "tier-shale" },
+    quartz: { name: "Quartz", points: 30,  css: "tier-quartz" },
+    silver: { name: "Silver", points: 60,  css: "tier-silver" },
+    gold:   { name: "Gold",   points: 85,  css: "tier-gold" },
+    quirk:  { name: "Quirk",  points: 100, css: "tier-quirk" }
   };
 
-  var MISS = "❌";
   var METRES_PER_POINT = 10;
-  var MAX_DEPTH = 3000;
   var PREVIEW_MS = 3000;
   var ANSWER_MS = 25000;
+  var FUSE_BLOCKS = 22;
   var STORE_KEY = "quirk.dive.v1";
 
   var DATA = window.QUIRK;
@@ -31,6 +30,7 @@
   };
 
   var run = { index: 0, points: 0, results: [], phase: "idle", raf: 0 };
+  var fuseBlocks = [];
 
   /* ---------- helpers ---------- */
 
@@ -61,31 +61,36 @@
 
   function depthOf(points) { return points * METRES_PER_POINT; }
 
-  function zoneFor(metres) {
-    if (metres < 100) { return { name: "the entrance", note: "Daylight behind you." }; }
-    if (metres < 300) { return { name: "the moss passage", note: "Damp stone. Green light." }; }
-    if (metres < 1000) { return { name: "the dark zone", note: "No light reaches here." }; }
-    if (metres < 2500) { return { name: "the crystal gallery", note: "The walls sparkle." }; }
-    return { name: "the rift", note: "The floor gives way." };
-  }
-
   function metres(value) { return value.toLocaleString("en-US") + " m"; }
 
-  /* ---------- meter ---------- */
-
-  function renderMeter() {
-    var depth = Math.min(depthOf(run.points), MAX_DEPTH);
-    /* 0 m is the top of the shaft, so the marker moves up as the score falls */
-    $("marker").style.bottom = (100 - depth / MAX_DEPTH * 100) + "%";
-    $("marker-label").textContent = metres(depth);
-    $("depth-now").textContent = metres(depth);
+  function zoneFor(depth) {
+    if (depth < 100) { return { name: "the entrance", note: "Daylight is still behind you." }; }
+    if (depth < 300) { return { name: "the moss passage", note: "Damp stone and green light." }; }
+    if (depth < 1000) { return { name: "the dark zone", note: "No daylight reaches here." }; }
+    if (depth < 2500) { return { name: "the crystal gallery", note: "The walls glitter as you pass." }; }
+    return { name: "the rift", note: "The rock opens up under you." };
   }
 
-  function setBar(fraction) {
-    var bar = $("timer-fill");
+  /* ---------- fuse ---------- */
+
+  function buildFuse() {
+    var fuse = $("fuse");
+    fuse.innerHTML = "";
+    fuseBlocks = [];
+    for (var i = 0; i < FUSE_BLOCKS; i++) {
+      var block = document.createElement("i");
+      fuse.appendChild(block);
+      fuseBlocks.push(block);
+    }
+  }
+
+  function setFuse(fraction) {
     var left = Math.max(0, Math.min(1, fraction));
-    bar.style.width = (left * 100) + "%";
-    bar.style.background = left < 0.25 ? "#b4552d" : "#f2b544";
+    var on = Math.ceil(left * FUSE_BLOCKS);
+    for (var i = 0; i < fuseBlocks.length; i++) {
+      fuseBlocks[i].classList.toggle("spent", i >= on);
+    }
+    $("fuse").classList.toggle("hot", left < 0.25);
   }
 
   function countdown(ms, done) {
@@ -93,7 +98,7 @@
     cancelAnimationFrame(run.raf);
     function tick(now) {
       var t = Math.min((now - start) / ms, 1);
-      setBar(1 - t);
+      setFuse(1 - t);
       if (t < 1) {
         run.raf = requestAnimationFrame(tick);
       } else {
@@ -108,8 +113,8 @@
   function start() {
     cancelAnimationFrame(run.raf);
     run = { index: 0, points: 0, results: [], phase: "idle", raf: 0 };
+    if (window.Art) { window.Art.reset(); }
     show("dive");
-    renderMeter();
     ask();
   }
 
@@ -120,13 +125,15 @@
     $("qcount").textContent = "Question " + (run.index + 1) + " of " + QUESTIONS.length;
     $("question").textContent = question.q;
     $("hint").textContent = question.hint || "";
+    $("depth-now").textContent = metres(depthOf(run.points));
     $("answer").value = "";
     $("answer").disabled = true;
     $("btn-submit").disabled = true;
     $("btn-next").textContent = run.index === QUESTIONS.length - 1 ? "See result" : "Next";
     $("answer-form").classList.remove("hidden");
     $("reveal").classList.add("hidden");
-    renderMeter();
+    setFuse(1);
+    if (window.Art) { window.Art.reset(); window.Art.mood("idle"); }
 
     countdown(PREVIEW_MS, openTyping);
   }
@@ -145,7 +152,7 @@
     if (run.phase !== "typing") { return; }
     run.phase = "reveal";
     cancelAnimationFrame(run.raf);
-    setBar(0);
+    setFuse(0);
 
     var question = QUESTIONS[run.index];
     var raw = $("answer").value.trim();
@@ -164,19 +171,31 @@
     $("btn-submit").disabled = true;
     $("answer-form").classList.add("hidden");
     $("reveal").classList.remove("hidden");
+    $("depth-now").textContent = metres(depthOf(run.points));
+
+    var stamp = $("reveal-tier");
+    stamp.className = "stamp";
 
     if (hit) {
-      $("reveal-tier").textContent = hit.tier.name + " · " + points + " points · +" + metres(depthOf(points));
-      $("reveal-line").textContent = "\u201c" + raw + "\u201d counts. " + zoneFor(depthOf(run.points)).note;
+      stamp.classList.add(hit.tier.css);
+      stamp.textContent = hit.tier.name + " · " + points + " pts";
+      $("reveal-line").textContent = "\u201c" + raw + "\u201d counts. " + metres(depthOf(points)) + " deeper. " + zoneFor(depthOf(run.points)).note;
+      if (window.Art) {
+        window.Art.setDepth(depthOf(run.points));
+        window.Art.hit(hit.id === "quirk");
+      }
     } else if (!raw) {
-      $("reveal-tier").textContent = "Out of time · 0 points";
+      stamp.classList.add("tier-miss");
+      stamp.textContent = "Out of time · 0 pts";
       $("reveal-line").textContent = "No answer. The shaft stays shallow.";
+      if (window.Art) { window.Art.mood("sad"); }
     } else {
-      $("reveal-tier").textContent = "Not in the list · 0 points";
+      stamp.classList.add("tier-miss");
+      stamp.textContent = "Not in the list · 0 pts";
       $("reveal-line").textContent = "\u201c" + raw + "\u201d is not one we know. Valid answers can be missing.";
+      if (window.Art) { window.Art.mood("sad"); }
     }
 
-    renderMeter();
     $("btn-next").focus();
   }
 
@@ -198,6 +217,24 @@
     saveRun({ date: TODAY, dive: DATA.dive, points: run.points, depth: depth, results: run.results });
     renderEnd(depth);
     show("end");
+    if (window.Art) {
+      window.Art.setDepth(depth);
+      window.Art.mood(depth > 0 ? "cheer" : "sad");
+    }
+    countUp(depth);
+  }
+
+  function countUp(target) {
+    var el = $("end-depth");
+    var steps = 12;
+    var step = 0;
+    el.textContent = metres(0);
+    var timer = window.setInterval(function () {
+      step += 1;
+      var value = Math.round(target * step / steps);
+      el.textContent = metres(value);
+      if (step >= steps) { window.clearInterval(timer); }
+    }, 60);
   }
 
   function renderEnd(depth) {
@@ -210,23 +247,23 @@
     list.innerHTML = "";
     run.results.forEach(function (result) {
       var li = document.createElement("li");
-      var mark = document.createElement("span");
+      var chip = document.createElement("span");
       var answer = document.createElement("span");
       var tier = document.createElement("span");
 
-      mark.textContent = result.tier ? TIERS[result.tier].emoji : MISS;
+      chip.className = "chip " + (result.tier ? TIERS[result.tier].css : "tier-miss");
       answer.className = "r-answer";
       answer.textContent = result.answer || "no answer";
       var sub = document.createElement("small");
       sub.textContent = result.question;
       answer.appendChild(sub);
 
-      tier.className = "r-tier";
+      tier.className = "r-tier" + (result.tier ? "" : " miss");
       tier.textContent = result.tier
         ? TIERS[result.tier].name + " +" + result.points
-        : "0";
+        : "0 pts";
 
-      li.appendChild(mark);
+      li.appendChild(chip);
       li.appendChild(answer);
       li.appendChild(tier);
       list.appendChild(li);
@@ -236,10 +273,10 @@
   }
 
   function shareText() {
-    var row = run.results.map(function (result) {
-      return result.tier ? TIERS[result.tier].emoji : MISS;
-    }).join("");
-    return "QUIRK #" + DATA.dive + " — " + metres(depthOf(run.points)) + "\n" + row;
+    var names = run.results.map(function (result) {
+      return result.tier ? TIERS[result.tier].name : "Miss";
+    }).join(" · ");
+    return "QUIRK #" + DATA.dive + " — " + metres(depthOf(run.points)) + "\n" + names + "\nhttps://quir.k.vu";
   }
 
   function copyShare() {
@@ -293,6 +330,8 @@
   /* ---------- boot ---------- */
 
   function boot() {
+    if (window.Art) { window.Art.init($("cave")); }
+    buildFuse();
     $("dive-label").textContent = "Dive #" + DATA.dive;
 
     var saved = loadRun();
@@ -302,8 +341,10 @@
       renderEnd(saved.depth);
       $("end-eyebrow").textContent = "Today's dive is done";
       show("end");
+      if (window.Art) { window.Art.setDepth(saved.depth); }
     } else {
       show("start");
+      if (window.Art) { window.Art.reset(); }
     }
 
     $("btn-start").addEventListener("click", start);

@@ -2,7 +2,7 @@
 
 Name the answer nobody else gives. `quir.k.vu`
 
-A daily guessing game. Three questions, one answer each. Rare answers score more, and every point is 10 metres down a mine.
+A daily guessing game. Three questions, one answer each. Rare answers score more, and every point is 10 metres down a cave.
 
 ## Play
 
@@ -18,8 +18,9 @@ Then open <http://localhost:3000>.
 
 | File | What it does |
 |---|---|
-| `index.html` | the three screens |
-| `style.css` | the look, the shaft, phone sizes |
+| `index.html` | the three screens and the cave canvas |
+| `style.css` | pixel theme, card, fuse, phone sizes |
+| `art.js` | sprite frames, cave layers, animation loop |
 | `game.js` | preview, timer, answer match, score, save |
 | `data.js` | questions, answers, tiers |
 | `CNAME` | the custom domain for GitHub Pages |
@@ -31,6 +32,19 @@ Then open <http://localhost:3000>.
 - Six tiers: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100 points.
 - 10 metres per point.
 - One dive a day, saved in the browser.
+
+## The look
+
+- **Fonts:** Press Start 2P for the wordmark, the depth and the tier stamps. Pixelify Sans for questions and body text. Both load from Google Fonts. If the network blocks them, the page falls back to Courier New and Trebuchet MS.
+- **Sprites:** every creature and prop is drawn in `art.js` as a grid of letters plus a palette. Each has its own hand-drawn frames, played on a fixed clock. Nothing is rotated or stretched to fake motion.
+  - newt: idle 4, blink 2, fall 3, sad 2, cheer 4
+  - lantern: 4
+  - glowworm: 3
+  - water drip: 3
+  - dust mote: 4
+  - crystal: 4
+- **Cave:** the ceiling is fixed, the walls scroll past, and the rock face behind moves slower. The palette changes with the zone.
+- **Reduced motion:** `prefers-reduced-motion` stops the particles, the scroll and the camera shake.
 
 ## Add a question
 
