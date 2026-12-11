@@ -163,10 +163,10 @@ body {
 
 .band span { display: none; }
 
-.band-entrance { bottom: 96.67%; height: 3.33%; background: linear-gradient(#4a3a26, #33281b); }
-.band-moss     { bottom: 90%;    height: 6.67%; background: linear-gradient(#33281b, #211a13); }
-.band-dark     { bottom: 66.67%; height: 23.3%; background: linear-gradient(#211a13, #120d09); }
-.band-crystal  { bottom: 16.67%; height: 50%;   background: linear-gradient(#120d09, #0b0806); }
+.band-entrance { bottom: 96.67%; height: 3.33%;  background: linear-gradient(#4a3a26, #33281b); }
+.band-moss     { bottom: 90%;    height: 6.67%;  background: linear-gradient(#33281b, #211a13); }
+.band-dark     { bottom: 66.67%; height: 23.3%;  background: linear-gradient(#211a13, #120d09); }
+.band-crystal  { bottom: 16.67%; height: 50%;    background: linear-gradient(#120d09, #0b0806); }
 .band-rift     { bottom: 0;      height: 16.67%; background: linear-gradient(#0b0806, #050403); }
 
 .marker {

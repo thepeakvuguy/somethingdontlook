@@ -75,7 +75,8 @@
 
   function renderMeter() {
     var depth = Math.min(depthOf(run.points), MAX_DEPTH);
-    $("marker").style.bottom = (depth / MAX_DEPTH * 100) + "%";
+    /* 0 m is the top of the shaft, so the marker moves up as the score falls */
+    $("marker").style.bottom = (100 - depth / MAX_DEPTH * 100) + "%";
     $("marker-label").textContent = metres(depth);
     $("depth-now").textContent = metres(depth);
   }
