@@ -225,6 +225,29 @@ body {
   color: var(--dim);
 }
 
+.hud-right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.zone-now {
+  font-size: 8px;
+  letter-spacing: .1em;
+  color: var(--dim);
+  display: inline-block;
+}
+
+.zone-now.pulse {
+  animation: zonePulse .8s steps(4);
+}
+
+@keyframes zonePulse {
+  0% { color: var(--amber-2); transform: translateY(-1px); }
+  40% { color: var(--pink); transform: translateY(0); }
+  100% { color: var(--dim); transform: translateY(0); }
+}
+
 .depth-now {
   font-size: 12px;
   color: var(--amber-2);

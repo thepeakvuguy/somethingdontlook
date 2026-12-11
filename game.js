@@ -31,6 +31,7 @@
 
   var run = { index: 0, points: 0, results: [], phase: "idle", raf: 0 };
   var fuseBlocks = [];
+  var lastZone = "";
 
   /* ---------- helpers ---------- */
 
@@ -69,6 +70,17 @@
     if (depth < 1000) { return { name: "the dark zone", note: "No daylight reaches here." }; }
     if (depth < 2500) { return { name: "the crystal gallery", note: "The walls glitter as you pass." }; }
     return { name: "the rift", note: "The rock opens up under you." };
+  }
+
+  function noteZone(depth) {
+    var zone = zoneFor(depth);
+    var label = $("zone-now");
+    label.textContent = zone.name;
+    if (zone.name === lastZone) { return; }
+    lastZone = zone.name;
+    label.classList.remove("pulse");
+    void label.offsetWidth;
+    label.classList.add("pulse");
   }
 
   /* ---------- fuse ---------- */
@@ -113,6 +125,7 @@
   function start() {
     cancelAnimationFrame(run.raf);
     run = { index: 0, points: 0, results: [], phase: "idle", raf: 0 };
+    lastZone = "";
     if (window.Art) { window.Art.reset(); }
     show("dive");
     ask();
@@ -126,6 +139,7 @@
     $("question").textContent = question.q;
     $("hint").textContent = question.hint || "";
     $("depth-now").textContent = metres(depthOf(run.points));
+    noteZone(depthOf(run.points));
     $("answer").value = "";
     $("answer").disabled = true;
     $("btn-submit").disabled = true;
@@ -172,6 +186,7 @@
     $("answer-form").classList.add("hidden");
     $("reveal").classList.remove("hidden");
     $("depth-now").textContent = metres(depthOf(run.points));
+    noteZone(depthOf(run.points));
 
     var stamp = $("reveal-tier");
     stamp.className = "stamp";

@@ -16,6 +16,9 @@ window.Art = (function () {
     moodEnd: 0,
     flash: 0,
     shake: 0,
+    wipe: 0,
+    zone: -1,
+    primed: false,
     nextBlink: 2200,
     blinkEnd: 0,
     t: 0
@@ -644,6 +647,99 @@ window.Art = (function () {
     }
   }
 
+  /* ---------------- zone props ---------------- */
+
+  /* 0-100 m: timber supports and roots */
+  function drawBeams(scroll) {
+    var spacing = Math.max(70, Math.round(H * 0.42));
+    var offset = -((scroll * 0.8) % spacing + spacing) % spacing;
+    var left = Math.round(W * 0.19);
+    var right = Math.round(W * 0.81);
+    for (var y = offset; y < H + spacing; y += spacing) {
+      var yy = Math.round(y);
+      bctx.fillStyle = "#33230f";
+      bctx.fillRect(left, yy, 4, Math.round(H * 0.22));
+      bctx.fillRect(right - 4, yy, 4, Math.round(H * 0.22));
+      bctx.fillStyle = "#5a3d22";
+      bctx.fillRect(left - 3, yy, 10, 3);
+      bctx.fillRect(right - 7, yy, 10, 3);
+      bctx.fillStyle = "#7a542e";
+      bctx.fillRect(left - 3, yy, 10, 1);
+      bctx.fillRect(right - 7, yy, 10, 1);
+    }
+  }
+
+  /* 100-300 m: moss, vines and shallow water */
+  function drawVines(now, scroll) {
+    var r = seeded(33);
+    for (var i = 0; i < 10; i++) {
+      var x = Math.round(W * 0.1 + r() * W * 0.8);
+      var len = 14 + Math.floor(r() * 46);
+      var y0 = Math.round(((r() * H - scroll * 0.7) % H + H) % H);
+      for (var y = 0; y < len; y++) {
+        var wob = Math.round(Math.sin((y + now / 620) / 6) * 2);
+        bctx.fillStyle = y % 7 === 0 ? "#8fc463" : "#3f6b2c";
+        bctx.fillRect(x + wob, (y0 + y) % H, 1, 1);
+      }
+    }
+    bctx.fillStyle = "rgba(120,180,140,0.12)";
+    bctx.fillRect(0, H - 14, W, 14);
+    bctx.fillStyle = "rgba(190,240,210,0.18)";
+    bctx.fillRect(0, H - 15, W, 1);
+  }
+
+  /* 300-1000 m: webs and cold dust */
+  function drawWebs(scroll) {
+    var r = seeded(51);
+    for (var i = 0; i < 5; i++) {
+      var side = i % 2 === 0 ? Math.round(W * 0.1) : Math.round(W * 0.82);
+      var x = side + Math.floor(r() * Math.round(W * 0.06));
+      var y = Math.round(((r() * H - scroll * 0.6) % H + H) % H);
+      bctx.fillStyle = "rgba(160,185,220,0.3)";
+      for (var k = 0; k < 8; k++) {
+        bctx.fillRect(x + k * 2, y + k, 1, 1);
+        bctx.fillRect(x + k * 2, y - k, 1, 1);
+        bctx.fillRect(x + k, y + k * 2, 1, 1);
+      }
+    }
+  }
+
+  /* 1000-2500 m: crystal clusters on the walls */
+  function drawCrystalWall(now, scroll) {
+    var r = seeded(63);
+    for (var i = 0; i < 6; i++) {
+      var x = i % 2 === 0 ? Math.round(W * 0.06) : Math.round(W * 0.86);
+      var y = Math.round(((r() * H - scroll * 0.5) % H + H) % H);
+      var img = CRYSTAL.frames[(Math.floor(now / 200) + i) % 4];
+      bctx.drawImage(img, x, y, img.width * 3, img.height * 3);
+    }
+  }
+
+  /* 2500 m and deeper: lava seams and embers */
+  function drawLava(now, scroll) {
+    var r = seeded(71);
+    for (var i = 0; i < 5; i++) {
+      var x = Math.round(W * (0.08 + r() * 0.84));
+      var y = Math.round(((r() * H - scroll * 0.5) % H + H) % H);
+      var len = 10 + Math.floor(r() * 22);
+      for (var k = 0; k < len; k++) {
+        var wob = Math.round(Math.sin((k + now / 900) / 5) * 2);
+        bctx.fillStyle = k % 3 === 0 ? "#ff9a3c" : "#c4441c";
+        bctx.fillRect(x + wob, (y + k) % H, 1, 1);
+        bctx.fillStyle = "rgba(255,154,60,0.12)";
+        bctx.fillRect(x + wob - 1, (y + k) % H, 3, 1);
+      }
+    }
+  }
+
+  function drawZoneProps(now, index, scroll) {
+    if (index === 0) { drawBeams(scroll); }
+    else if (index === 1) { drawVines(now, scroll); }
+    else if (index === 2) { drawWebs(scroll); }
+    else if (index === 3) { drawCrystalWall(now, scroll); }
+    else if (index >= 4) { drawLava(now, scroll); }
+  }
+
   function drawNewt(now) {
     var a = NEWT.idle;
     if (s.mood === "cheer") { a = NEWT.cheer; }
@@ -665,6 +761,13 @@ window.Art = (function () {
     var zone = zoneFor(s.shown);
     var index = ZONES.indexOf(zone);
     if (index !== layers.zone) { rebuildLayers(zone, index); }
+    if (!s.primed && s.depth > 0) {
+      s.primed = true;
+      s.zone = index;
+    } else if (index !== s.zone) {
+      s.zone = index;
+      s.wipe = 1;
+    }
 
     var scroll = reduce ? 0 : s.shown / 3000 * 620;
 
@@ -727,6 +830,7 @@ window.Art = (function () {
     drawNewt(now);
 
     drawTiled(layers.wall, scroll * 0.8);
+    drawZoneProps(now, index, scroll);
     bctx.drawImage(layers.ceiling, 0, 0);
 
     var vignette = bctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.7);
@@ -734,6 +838,11 @@ window.Art = (function () {
     vignette.addColorStop(1, "rgba(0,0,0,0.62)");
     bctx.fillStyle = vignette;
     bctx.fillRect(0, 0, W, H);
+
+    if (s.wipe > 0) {
+      bctx.fillStyle = "rgba(0,0,0," + (s.wipe * 0.85).toFixed(3) + ")";
+      bctx.fillRect(0, 0, W, H);
+    }
 
     if (s.flash > 0) {
       bctx.fillStyle = "rgba(255,236,180," + (s.flash * 0.45).toFixed(3) + ")";
@@ -770,6 +879,7 @@ window.Art = (function () {
     if (s.mood !== "idle" && now > s.moodEnd) { s.mood = "idle"; }
     if (s.flash > 0) { s.flash = Math.max(0, s.flash - dt / 260); }
     if (s.shake > 0) { s.shake = Math.max(0, s.shake - dt); }
+    if (s.wipe > 0) { s.wipe = Math.max(0, s.wipe - dt / 420); }
 
     if (now > s.nextBlink && now > s.blinkEnd && s.mood === "idle") {
       s.blinkEnd = now + 170;
@@ -782,6 +892,7 @@ window.Art = (function () {
   }
 
   function resize() {
+    s.primed = false;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     view.width = Math.floor(window.innerWidth * dpr);
     view.height = Math.floor(window.innerHeight * dpr);
@@ -830,6 +941,9 @@ window.Art = (function () {
     s.shown = 0;
     s.flash = 0;
     s.shake = 0;
+    s.wipe = 0;
+    s.zone = -1;
+    s.primed = false;
     mood("idle");
   }
 
