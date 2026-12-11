@@ -110,7 +110,6 @@ window.QUIRK = {
         carcassonne: "silver",
         agricola: "silver",
         "7 wonders": "silver",
-        dominion intrigue: "silver",
 
         gloomhaven: "gold",
         "spirit island": "gold",
