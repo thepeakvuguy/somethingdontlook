@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QUIRK — name the answer nobody else gives</title>
+<meta name="description" content="QUIRK is a free daily guessing game. Ten seconds of thinking, a mine shaft, and the rarest answer wins.">
+<meta name="theme-color" content="#0b0908">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main class="shell">
+
+  <header class="top">
+    <div class="brand">QUIRK</div>
+    <div class="meta" id="dive-label">DIVE #1</div>
+  </header>
+
+  <!-- START -->
+  <section class="screen" id="screen-start">
+    <p class="eyebrow">A daily guessing game</p>
+    <h1 class="title">QUIRK</h1>
+    <p class="tagline">Name the answer nobody else gives.</p>
+
+    <ul class="rules">
+      <li><b>3 questions.</b> One answer each.</li>
+      <li><b>3 seconds</b> to read. <b>25 seconds</b> to type.</li>
+      <li><b>Obvious answers</b> score low. Odd ones score high.</li>
+      <li><b>Every point</b> is 10 metres down.</li>
+    </ul>
+
+    <button class="btn" id="btn-start" type="button">Begin descent</button>
+    <p class="fine" id="start-note">One dive a day. Same questions for everyone.</p>
+  </section>
+
+  <!-- DIVE -->
+  <section class="screen hidden" id="screen-dive">
+    <div class="dive">
+      <aside class="shaft" aria-hidden="true">
+        <div class="band band-entrance"><span>The entrance</span></div>
+        <div class="band band-moss"><span>Moss passage</span></div>
+        <div class="band band-dark"><span>The dark zone</span></div>
+        <div class="band band-crystal"><span>Crystal gallery</span></div>
+        <div class="band band-rift"><span>The rift</span></div>
+        <div class="marker" id="marker"><span class="marker-label" id="marker-label">0 m</span></div>
+      </aside>
+
+      <div class="panel">
+        <div class="qhead">
+          <span id="qcount">Question 1 of 3</span>
+          <span id="depth-now">0 m</span>
+        </div>
+
+        <h2 class="question" id="question">…</h2>
+        <p class="hint" id="hint"></p>
+
+        <div class="timer"><div class="timer-fill" id="timer-fill"></div></div>
+
+        <form id="answer-form" autocomplete="off">
+          <input id="answer" type="text" placeholder="type your answer" maxlength="60" disabled aria-label="Your answer">
+          <button class="btn" id="btn-submit" type="submit" disabled>Submit</button>
+        </form>
+
+        <div class="reveal hidden" id="reveal">
+          <p class="reveal-tier" id="reveal-tier"></p>
+          <p class="reveal-line" id="reveal-line"></p>
+          <button class="btn" id="btn-next" type="button">Next</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- END -->
+  <section class="screen hidden" id="screen-end">
+    <p class="eyebrow" id="end-eyebrow">Dive complete</p>
+    <h2 class="depth" id="end-depth">0 m</h2>
+    <p class="tagline" id="end-zone"></p>
+
+    <ul class="results" id="results"></ul>
+
+    <button class="btn" id="btn-share" type="button">Copy result</button>
+    <p class="fine" id="end-note"></p>
+    <p class="fine"><button class="link" id="btn-reset" type="button">Replay today's dive</button> — prototype only, remove before launch.</p>
+  </section>
+
+</main>
+<script src="./data.js"></script>
+<script src="./game.js"></script>
+</body>
+</html>
