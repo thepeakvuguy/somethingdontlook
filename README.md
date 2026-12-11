@@ -43,8 +43,20 @@ Then open <http://localhost:3000>.
   - water drip: 3
   - dust mote: 4
   - crystal: 4
-- **Cave:** the ceiling is fixed, the walls scroll past, and the rock face behind moves slower. The palette changes with the zone.
+- **Cave:** the ceiling is fixed, the walls scroll past, and the rock face behind moves slower.
 - **Reduced motion:** `prefers-reduced-motion` stops the particles, the scroll and the camera shake.
+
+## Zones
+
+The palette, the rock and the props hold for the whole zone and change only when you cross a boundary. All of it lives in one table, `ZONES` in `art.js`.
+
+| Depth | Zone | Background |
+|---|---|---|
+| 0-100 m | the entrance | warm brown rock, timber supports |
+| 100-300 m | the moss passage | green light, hanging vines, shallow water |
+| 300-1000 m | the dark zone | cold blue rock, old webs |
+| 1000-2500 m | the crystal gallery | purple walls, crystal clusters |
+| 2500 m and deeper | the rift | red rock, lava seams |
 
 ## Add a question
 

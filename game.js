@@ -32,6 +32,7 @@
   var run = { index: 0, points: 0, results: [], phase: "idle", raf: 0 };
   var fuseBlocks = [];
   var lastZone = "";
+  var countTimer = 0;
 
   /* ---------- helpers ---------- */
 
@@ -65,11 +66,8 @@
   function metres(value) { return value.toLocaleString("en-US") + " m"; }
 
   function zoneFor(depth) {
-    if (depth < 100) { return { name: "the entrance", note: "Daylight is still behind you." }; }
-    if (depth < 300) { return { name: "the moss passage", note: "Damp stone and green light." }; }
-    if (depth < 1000) { return { name: "the dark zone", note: "No daylight reaches here." }; }
-    if (depth < 2500) { return { name: "the crystal gallery", note: "The walls glitter as you pass." }; }
-    return { name: "the rift", note: "The rock opens up under you." };
+    if (window.Art && window.Art.zoneAt) { return window.Art.zoneAt(depth); }
+    return { name: "the entrance", note: "Daylight is still behind you." };
   }
 
   function noteZone(depth) {
@@ -124,6 +122,7 @@
 
   function start() {
     cancelAnimationFrame(run.raf);
+    window.clearInterval(countTimer);
     run = { index: 0, points: 0, results: [], phase: "idle", raf: 0 };
     lastZone = "";
     if (window.Art) { window.Art.reset(); }
@@ -135,7 +134,7 @@
     var question = QUESTIONS[run.index];
     run.phase = "preview";
 
-    $("qcount").textContent = "Question " + (run.index + 1) + " of " + QUESTIONS.length;
+    $("qcount").textContent = "Question " + (run.index + 1) + "/" + QUESTIONS.length;
     $("question").textContent = question.q;
     $("hint").textContent = question.hint || "";
     $("depth-now").textContent = metres(depthOf(run.points));
@@ -147,7 +146,10 @@
     $("answer-form").classList.remove("hidden");
     $("reveal").classList.add("hidden");
     setFuse(1);
-    if (window.Art) { window.Art.reset(); window.Art.mood("idle"); }
+    if (window.Art) {
+      window.Art.setDepth(depthOf(run.points));
+      window.Art.mood("idle");
+    }
 
     countdown(PREVIEW_MS, openTyping);
   }
@@ -202,7 +204,7 @@
     } else if (!raw) {
       stamp.classList.add("tier-miss");
       stamp.textContent = "Out of time · 0 pts";
-      $("reveal-line").textContent = "No answer. The shaft stays shallow.";
+      $("reveal-line").textContent = "No answer. The cave stays as dark as it was.";
       if (window.Art) { window.Art.mood("sad"); }
     } else {
       stamp.classList.add("tier-miss");
@@ -243,12 +245,13 @@
     var el = $("end-depth");
     var steps = 12;
     var step = 0;
+    window.clearInterval(countTimer);
     el.textContent = metres(0);
-    var timer = window.setInterval(function () {
+    countTimer = window.setInterval(function () {
       step += 1;
       var value = Math.round(target * step / steps);
       el.textContent = metres(value);
-      if (step >= steps) { window.clearInterval(timer); }
+      if (step >= steps) { window.clearInterval(countTimer); }
     }, 60);
   }
 

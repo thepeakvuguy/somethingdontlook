@@ -216,26 +216,34 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   margin-bottom: 16px;
   font-family: var(--pixel);
   font-size: 8px;
-  letter-spacing: .12em;
+  letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .hud-right {
   display: inline-flex;
   align-items: baseline;
-  gap: 10px;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .zone-now {
   font-size: 8px;
-  letter-spacing: .1em;
+  letter-spacing: .08em;
   color: var(--dim);
   display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 46vw;
 }
 
 .zone-now.pulse {
@@ -429,6 +437,12 @@ body {
 .r-tier.miss { color: #8d7c60; }
 
 /* ---------------- wide ---------------- */
+
+@media (max-width: 480px) {
+  .qhead { font-size: 7px; letter-spacing: .04em; }
+  .zone-now { font-size: 7px; max-width: 38vw; }
+  .depth-now { font-size: 10px; }
+}
 
 @media (min-width: 720px) {
   .shell { padding: 34px 24px 70px; }

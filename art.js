@@ -45,13 +45,13 @@ window.Art = (function () {
     return "rgb(" + mix(r) + "," + mix(g) + "," + mix(b) + ")";
   }
 
+  /* One table for the whole game: thresholds, names, notes and colours. */
   var ZONES = [
-    { at: 0, bg: "#1c1610", far: "#332a1c", mid: "#2a2115", near: "#0f0b06", glow: "#ffd489" },
-    { at: 100, bg: "#14190f", far: "#2a3820", mid: "#22301a", near: "#0a0f07", glow: "#b8e07a" },
-    { at: 300, bg: "#0e0d15", far: "#1d1e33", mid: "#161728", near: "#07070d", glow: "#8fb8e8" },
-    { at: 1000, bg: "#120e24", far: "#241b44", mid: "#1a1434", near: "#080514", glow: "#c39bff" },
-    { at: 2500, bg: "#160c08", far: "#2a1610", mid: "#1e0f0a", near: "#080302", glow: "#ff8a5c" },
-    { at: 4500, bg: "#08080c", far: "#14141d", mid: "#0e0e16", near: "#040406", glow: "#d8e6ff" }
+    { at: 0, name: "the entrance", note: "Daylight is still behind you.", bg: "#1c1610", far: "#332a1c", mid: "#2a2115", near: "#0f0b06", glow: "#ffd489" },
+    { at: 100, name: "the moss passage", note: "Damp stone and green light.", bg: "#14190f", far: "#2a3820", mid: "#22301a", near: "#0a0f07", glow: "#b8e07a" },
+    { at: 300, name: "the dark zone", note: "No daylight reaches here.", bg: "#0e0d15", far: "#1d1e33", mid: "#161728", near: "#07070d", glow: "#8fb8e8" },
+    { at: 1000, name: "the crystal gallery", note: "The walls glitter as you pass.", bg: "#120e24", far: "#241b44", mid: "#1a1434", near: "#080514", glow: "#c39bff" },
+    { at: 2500, name: "the rift", note: "The rock opens up under you.", bg: "#160c08", far: "#2a1610", mid: "#1e0f0a", near: "#080302", glow: "#ff8a5c" }
   ];
 
   function zoneFor(depth) {
@@ -952,6 +952,7 @@ window.Art = (function () {
     setDepth: setDepth,
     mood: mood,
     hit: hit,
-    reset: reset
+    reset: reset,
+    zoneAt: zoneFor
   };
 })();
