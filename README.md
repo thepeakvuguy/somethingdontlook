@@ -12,7 +12,8 @@ Live at <https://quir.k.vu>.
 - One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.
 - Your depth carries over between questions, and the cave changes with it.
 - An answer that is not in the list does not count and does not cost points. The clock keeps running.
-- The dive ends after the seventh question. One dive a day is saved in `localStorage`. If storage is blocked or full, the dive still plays and the end screen says the result is not saved. A saved dive is checked before it is shown. One tab claims the local day while a dive is open; a second tab is told to finish the dive there.
+- The dive ends after the seventh question. The end card and the reload card both have a Replay button. A replay starts again at question one with a fresh clock. It is practice: the saved result is the best of the day, so a weaker replay does not replace it.
+- One dive a day is saved in `localStorage`. If storage is blocked or full, the dive still plays and the end screen says the result is not saved. A saved dive is checked before it is shown. One tab claims the local day while a dive is open; a second tab is told to finish the dive there.
 - After a finished dive, the cached shell and bank can finish another dive with the network off. A reload offline keeps the saved result and the day lock.
 - A manual reload in a dive resumes at the question it interrupted. Finished answers and depth are kept; the interrupted question starts again.
 - The day changes at local midnight, not UTC. A dive already running keeps its seven questions to the end.
@@ -24,7 +25,7 @@ Live at <https://quir.k.vu>.
 - `bank.js` — the minified question bank and 120-day table. It loads in the background after the first paint and sets `window.QUIRK`. Until it arrives, Start shows “Loading the cave…”.
 - `fonts/ps2p.woff2` — Press Start 2P, cut down to the characters the UI uses (2.4 KB).
 - `fonts/pixelify.woff2` — Pixelify Sans variable font, 400 to 700, cut to the UI characters (6.2 KB).
-- `sw.js` — cache worker for repeat visits. It registers after a dive and caches the shell and bank together; a finished dive can then be repeated offline. A page checks for a newer worker when it opens and when it returns to the front. It reloads once on the start or end screen, never in a dive; if an update arrives mid-dive, the end card says it will load on the next open.
+- `sw.js` — cache worker for repeat visits. It registers after a dive and caches the shell and bank together; a finished dive, and its replay, can then run offline. A page checks for a newer worker when it opens and when it returns to the front. It reloads once on the start or end screen, never in a dive; if an update arrives mid-dive, the end card says it will load on the next open.
 - `src-readable.js` — the readable source: compact bank rows, matcher, rotation table, cave art and game flow. The bank is split out at build time.
 - `test-bank.js` — the fast bank and rotation check. Run it before any change.
 
