@@ -6,7 +6,7 @@ Live at <https://quir.k.vu>.
 
 ## How a dive works
 
-- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 62 (32 plain, 24 place, 6 award), and no question comes back until the rest of its pool has been used.
+- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 62 (32 plain, 24 place, 6 award), and no question comes back until the rest of its pool has been used. The four plain questions come first, then the two place questions, then the award question.
 - One answer per question, typed in under 25 seconds. The clock starts when the field appears.
 - Every answer in the list has a tier: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100.
 - One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.
@@ -49,7 +49,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 48.0 KB raw, 16.6 KB gzip.
+- `app.js` is minified: 70.1 KB raw, 24.2 KB gzip.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
@@ -95,7 +95,6 @@ Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after 
 
 - The 3 second preview time. The user asked for one timer, so a question gets 25 seconds total.
 - Three free games a day, accounts, streaks, archives, packs, party mode and 22 languages. Not built.
-- A fixed seven-question set is no longer used: the bank rotates by date.
 
 ## Zones
 
