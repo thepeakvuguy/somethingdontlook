@@ -6,13 +6,13 @@
 <title>QUIRK — name the answer nobody else gives</title>
 <meta name="description" content="QUIRK is a free daily guessing game. Seven questions, 25 seconds to answer each one, and the rarest answer wins.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b0908'/%3E%3Crect x='3' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='11' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='2' y='4' width='12' height='8' fill='%23f2b544'/%3E%3Crect x='4' y='6' width='8' height='4' fill='%23ffe9a8'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%237a4a12'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%237a4a12'/%3E%3C/svg%3E">
-<meta name="theme-color" content="#0a0806">
-<link rel="preload" href="./fonts/ps2p.woff2?v=64" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="./fonts/pixelify.woff2?v=64" as="font" type="font/woff2" crossorigin>
+<meta name="theme-color" content="#1e150e">
+<link rel="preload" href="./fonts/ps2p.woff2?v=65" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/pixelify.woff2?v=65" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face {
   font-family: "Press Start 2P";
-  src: url("./fonts/ps2p.woff2?v=64") format("woff2");
+  src: url("./fonts/ps2p.woff2?v=65") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -20,7 +20,7 @@
 
 @font-face {
   font-family: "Pixelify Sans";
-  src: url("./fonts/pixelify.woff2?v=64") format("woff2");
+  src: url("./fonts/pixelify.woff2?v=65") format("woff2");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -33,15 +33,136 @@
 
 :root {
   --bg: #0a0806;
-  --ink: #f2e7d0;
-  --dim: #cfbf9e;
-  --amber: #f2b544;
-  --amber-2: #ffd489;
-  --rust: #c4642a;
-  --pink: #ff7fd0;
   --pixel: "Press Start 2P", "Courier New", monospace;
   --body: "Pixelify Sans", "Trebuchet MS", sans-serif;
+  --gold: #f2b544;
+  --pink: #ff7fd0;
+  --panel: #1e150e;
+  --ink: #f6ead2;
+  --dim: #d6c3a0;
+  --accent: #ffcf6b;
+  --accent-2: #ffe3a8;
+  --btn: #ffcf6b;
+  --btn-hover: #ffd98a;
+  --btn-ink: #201307;
+  --input: #140e08;
+  --placeholder: #b3a283;
+  --warn: #ffb45c;
+  --line: #3a2d1c;
+  --rule: rgba(122, 100, 66, .35);
+  --glow: rgba(242, 181, 68, .35);
+  --disabled: #2c2115;
+  --disabled-ink: #d6c3a0;
+  --hot: #c4642a;
+  --spent: #7a654a;
   color-scheme: dark;
+}
+
+/* Each depth zone has its own panel, text and button colours.
+   Every pair below is checked by the WCAG contrast formula. */
+body[data-zone="entrance"] {
+  --panel: #1e150e;
+  --ink: #f6ead2;
+  --dim: #d6c3a0;
+  --accent: #ffcf6b;
+  --accent-2: #ffe3a8;
+  --btn: #ffcf6b;
+  --btn-hover: #ffd98a;
+  --btn-ink: #201307;
+  --input: #140e08;
+  --placeholder: #b3a283;
+  --warn: #ffb45c;
+  --line: #3a2d1c;
+  --rule: rgba(122, 100, 66, .35);
+  --glow: rgba(242, 181, 68, .35);
+  --disabled: #2c2115;
+  --disabled-ink: #d6c3a0;
+  --hot: #c4642a;
+  --spent: #7a654a;
+}
+
+body[data-zone="moss"] {
+  --panel: #101a10;
+  --ink: #e9f3d8;
+  --dim: #c0d4a7;
+  --accent: #b8e07a;
+  --accent-2: #d8f0a8;
+  --btn: #b8e07a;
+  --btn-hover: #c9eb92;
+  --btn-ink: #10200a;
+  --input: #0b130b;
+  --placeholder: #9db886;
+  --warn: #ffc06a;
+  --line: #26341f;
+  --rule: rgba(140, 180, 110, .3);
+  --glow: rgba(184, 224, 122, .3);
+  --disabled: #26321f;
+  --disabled-ink: #c0d4a7;
+  --hot: #d39a3a;
+  --spent: #5a6a48;
+}
+
+body[data-zone="dark"] {
+  --panel: #0c1622;
+  --ink: #e8f1ff;
+  --dim: #b6c8dd;
+  --accent: #8fd3ff;
+  --accent-2: #c2e8ff;
+  --btn: #8fd3ff;
+  --btn-hover: #a9dfff;
+  --btn-ink: #07131f;
+  --input: #08111b;
+  --placeholder: #92a9c0;
+  --warn: #ffab8a;
+  --line: #233448;
+  --rule: rgba(130, 160, 190, .28);
+  --glow: rgba(143, 211, 255, .35);
+  --disabled: #1e2c3a;
+  --disabled-ink: #b6c8dd;
+  --hot: #ff8fa8;
+  --spent: #2e4a62;
+}
+
+body[data-zone="crystal"] {
+  --panel: #180f24;
+  --ink: #f2e8ff;
+  --dim: #cdb8e6;
+  --accent: #e0a8ff;
+  --accent-2: #f2ccff;
+  --btn: #e0a8ff;
+  --btn-hover: #eabfff;
+  --btn-ink: #1b0a26;
+  --input: #110a1a;
+  --placeholder: #a992c4;
+  --warn: #ffb08a;
+  --line: #342347;
+  --rule: rgba(170, 140, 200, .28);
+  --glow: rgba(224, 168, 255, .35);
+  --disabled: #2b1e3a;
+  --disabled-ink: #cdb8e6;
+  --hot: #ff8fa8;
+  --spent: #4a3860;
+}
+
+body[data-zone="rift"] {
+  --panel: #22100b;
+  --ink: #ffeade;
+  --dim: #e2c1ae;
+  --accent: #ff9e5e;
+  --accent-2: #ffc79a;
+  --btn: #ff9e5e;
+  --btn-hover: #ffb37e;
+  --btn-ink: #26100a;
+  --input: #180b07;
+  --placeholder: #bf9d88;
+  --warn: #ffd06a;
+  --line: #45251a;
+  --rule: rgba(200, 140, 110, .28);
+  --glow: rgba(255, 158, 94, .35);
+  --disabled: #33201a;
+  --disabled-ink: #e2c1ae;
+  --hot: #ffd06a;
+  --spent: #5a3428;
 }
 
 * { box-sizing: border-box; }
@@ -111,7 +232,7 @@ body {
 }
 
 .top {
-  background: #120e09;
+  background: var(--panel);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -123,8 +244,8 @@ body {
   font-family: var(--pixel);
   font-size: 16px;
   letter-spacing: .12em;
-  color: var(--amber-2);
-  text-shadow: 0 4px 0 #3d2a10, 0 0 20px rgba(242, 181, 68, .35);
+  color: var(--accent-2);
+  text-shadow: 0 4px 0 #000, 0 0 20px var(--glow);
 }
 
 .meta {
@@ -139,7 +260,7 @@ body {
 
 /* ---------------- start ---------------- */
 
-.start { padding-top: 32px; background: #120e09; }
+.start { padding-top: 32px; background: var(--panel); }
 
 .eyebrow {
   margin: 0 0 12px;
@@ -157,14 +278,14 @@ body {
   font-size: 32px;
   line-height: 1;
   letter-spacing: .04em;
-  color: #ffe9b8;
-  text-shadow: 0 4px 0 #7a4a12, 0 0 40px rgba(242, 181, 68, .4);
+  color: var(--accent-2);
+  text-shadow: 0 4px 0 #000, 0 0 40px var(--glow);
 }
 
 .tagline {
   margin: 16px 0 0;
   font-size: 16px;
-  color: #e6d7b8;
+  color: var(--ink);
   max-width: 24ch;
   text-shadow: 0 2px 0 rgba(0, 0, 0, .55);
 }
@@ -174,18 +295,18 @@ body {
   margin: 24px 0 28px;
   padding: 16px;
   border: 4px solid #000;
-  background: #120e09;
-  box-shadow: inset 0 4px 0 #3a2d1c, 0 4px 0 rgba(0, 0, 0, .55);
+  background: var(--panel);
+  box-shadow: inset 0 4px 0 var(--line), 0 4px 0 rgba(0, 0, 0, .55);
 }
 
 .rules li {
   position: relative;
   padding: 8px 0 8px 20px;
   font-size: 16px;
-  color: #cdbb9a;
+  color: var(--dim);
 }
 
-.rules li + li { border-top: 4px dashed rgba(122, 100, 66, .35); }
+.rules li + li { border-top: 4px dashed var(--rule); }
 
 .rules li::before {
   content: "";
@@ -194,45 +315,45 @@ body {
   top: 16px;
   width: 8px;
   height: 8px;
-  background: var(--amber);
+  background: var(--accent);
 }
 
-.rules b { color: #ffe9b8; font-weight: 600; }
+.rules b { color: var(--ink); font-weight: 600; }
 
 .btn {
   display: inline-block;
   padding: 16px 24px;
   border: 4px solid #000;
-  background: var(--amber);
-  color: #201307;
+  background: var(--btn);
+  color: var(--btn-ink);
   font-family: var(--pixel);
   font-size: 12px;
   letter-spacing: .1em;
   text-transform: uppercase;
   cursor: pointer;
-  box-shadow: inset 0 -4px 0 rgba(122, 68, 12, .55), inset 0 4px 0 rgba(255, 240, 190, .65), 0 4px 0 #000;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), inset 0 4px 0 rgba(255, 255, 255, .4), 0 4px 0 #000;
   transition: transform .06s steps(1), box-shadow .06s steps(1);
 }
 
-.btn:hover { background: #ffc95c; }
+.btn:hover { background: var(--btn-hover); }
 
 .btn:active {
   transform: translateY(4px);
-  box-shadow: inset 0 -4px 0 rgba(122, 68, 12, .55), inset 0 4px 0 rgba(255, 240, 190, .5), 0 0 0 #000;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), inset 0 4px 0 rgba(255, 255, 255, .3), 0 0 0 #000;
 }
 
 .btn:disabled {
-  background: #4b3f2c;
-  color: #d8c6a4;
+  background: var(--disabled);
+  color: var(--disabled-ink);
   cursor: default;
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .3), 0 4px 0 #000;
 }
 
-.btn:focus-visible { outline: 4px solid #ffe9b8; outline-offset: 4px; }
+.btn:focus-visible { outline: 4px solid var(--accent-2); outline-offset: 4px; }
 
 .start .btn { width: 100%; }
 
-.fine.warn { margin-top: 12px; color: #ffb45c; }
+.fine.warn { margin-top: 12px; color: var(--warn); }
 .fine {
   margin: 16px 0 0;
   font-size: 16px;
@@ -240,16 +361,18 @@ body {
   text-shadow: 0 2px 0 rgba(0, 0, 0, .9);
 }
 
-/* Small labels sit straight on the cave art, so they keep the sand hue at full strength. */
-.meta, .eyebrow, .fine { color: #e9dcc0; }
+/* These labels sit on the panel, never straight on the moving art. */
+.meta, .eyebrow, .fine { color: var(--dim); }
+
+#warn-note { background: var(--panel); padding: 12px 16px; border: 4px solid #000; }
 
 /* ---------------- card ---------------- */
 
 .card {
   border: 4px solid #000;
-  background: #120e09;
+  background: var(--panel);
   padding: 20px 20px 24px;
-  box-shadow: inset 0 4px 0 #3a2d1c, inset 0 -4px 0 #000, 0 8px 0 rgba(0, 0, 0, .6);
+  box-shadow: inset 0 4px 0 var(--line), inset 0 -4px 0 #000, 0 8px 0 rgba(0, 0, 0, .6);
   min-height: 304px;
 }
 
@@ -292,14 +415,14 @@ body {
 }
 
 @keyframes zonePulse {
-  0% { color: var(--amber-2); transform: translateY(-4px); }
+  0% { color: var(--accent-2); transform: translateY(-4px); }
   40% { color: var(--pink); transform: translateY(0); }
   100% { color: var(--dim); transform: translateY(0); }
 }
 
 .depth-now {
   font-size: 12px;
-  color: var(--amber-2);
+  color: var(--accent);
   letter-spacing: .06em;
 }
 
@@ -309,7 +432,7 @@ body {
   font-weight: 700;
   font-size: 24px;
   line-height: 1.2;
-  color: #fdf3dd;
+  color: var(--ink);
   text-shadow: 0 4px 0 rgba(0, 0, 0, .7);
   min-height: 80px;
 }
@@ -323,7 +446,7 @@ body {
   transition: color .1s steps(1);
 }
 
-.hint.warn { color: #ff9a6a; }
+.hint.warn { color: var(--warn); }
 
 .fuse {
   display: flex;
@@ -334,16 +457,16 @@ body {
 
 .fuse i {
   flex: 1 1 0;
-  background: var(--amber);
-  box-shadow: inset 0 -4px 0 rgba(122, 68, 12, .5);
+  background: var(--accent);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
 }
 
 .fuse i.spent {
-  background: #7a654a;
+  background: var(--spent);
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .5);
 }
 
-.fuse.hot i:not(.spent) { background: var(--rust); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .35); }
+.fuse.hot i:not(.spent) { background: var(--hot); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .35); }
 
 #answer-form {
   display: flex;
@@ -356,18 +479,18 @@ body {
   min-width: 0;
   padding: 16px;
   border: 4px solid #000;
-  background: #0d0a06;
+  background: var(--input);
   color: var(--ink);
   font-family: var(--body);
   font-size: 20px;
   line-height: 1.2;
-  box-shadow: inset 0 4px 0 rgba(0, 0, 0, .8), inset 0 -4px 0 rgba(74, 58, 38, .5);
+  box-shadow: inset 0 4px 0 rgba(0, 0, 0, .8), inset 0 -4px 0 var(--line);
   -webkit-user-select: text;
   user-select: text;
 }
 
-#answer::placeholder { color: #b8a88c; }
-#answer:focus { outline: 4px solid var(--amber); outline-offset: 0; }
+#answer::placeholder { color: var(--placeholder); }
+#answer:focus { outline: 4px solid var(--accent); outline-offset: 0; }
 #answer:disabled { opacity: .55; }
 
 #answer-form .btn { flex: 0 0 auto; padding: 16px 24px; }
@@ -387,7 +510,7 @@ body {
   white-space: normal;
   max-width: 100%;
   color: #1a1206;
-  background: var(--amber);
+  background: var(--gold);
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), 0 4px 0 #000;
   animation: slam .22s steps(3);
 }
@@ -396,7 +519,7 @@ body {
 .stamp.tier-shale { background: #b09a7c; }
 .stamp.tier-quartz { background: #cfe0ea; }
 .stamp.tier-silver { background: #c9d3dc; }
-.stamp.tier-gold { background: var(--amber); }
+.stamp.tier-gold { background: var(--gold); }
 .stamp.tier-quirk { background: var(--pink); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), 0 4px 0 #000, 0 0 28px rgba(255, 127, 208, .55); }
 .stamp.tier-miss { background: #5b4e3d; color: #f2e7d0; }
 
@@ -409,21 +532,21 @@ body {
 .reveal-line {
   margin: 16px 0 20px;
   font-size: 16px;
-  color: #d9c9a8;
+  color: var(--ink);
   line-height: 1.5;
 }
 
 /* ---------------- end ---------------- */
 
-#screen-end { padding-top: 32px; background: #120e09; }
+#screen-end { padding-top: 32px; background: var(--panel); }
 
 .depth {
   margin: 0;
   font-family: var(--pixel);
   font-size: 28px;
   line-height: 36px;
-  color: #ffe9b8;
-  text-shadow: 0 4px 0 #7a4a12, 0 0 40px rgba(242, 181, 68, .35);
+  color: var(--accent-2);
+  text-shadow: 0 4px 0 #000, 0 0 40px var(--glow);
 }
 
 #end-zone { max-width: 34ch; }
@@ -433,7 +556,7 @@ body {
   margin: 24px 0;
   padding: 0;
   border: 4px solid #000;
-  background: #120e09;
+  background: var(--panel);
   box-shadow: inset 0 4px 0 #3a2d1c, 0 4px 0 rgba(0, 0, 0, .55);
 }
 
@@ -443,7 +566,7 @@ body {
   gap: 12px;
   align-items: center;
   padding: 12px 16px;
-  border-bottom: 4px dashed rgba(122, 100, 66, .3);
+  border-bottom: 4px dashed var(--rule);
 }
 
 .results li:last-child { border-bottom: 0; }
@@ -452,7 +575,7 @@ body {
   width: 20px;
   height: 20px;
   border: 4px solid #000;
-  background: var(--amber);
+  background: var(--gold);
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
 }
 
@@ -460,7 +583,7 @@ body {
 .chip.tier-shale { background: #b09a7c; }
 .chip.tier-quartz { background: #cfe0ea; }
 .chip.tier-silver { background: #c9d3dc; }
-.chip.tier-gold { background: var(--amber); }
+.chip.tier-gold { background: var(--gold); }
 .chip.tier-quirk { background: var(--pink); }
 .chip.tier-miss { background: #4b3f2c; }
 
@@ -482,7 +605,7 @@ body {
   font-family: var(--pixel);
   font-size: 8px;
   letter-spacing: .06em;
-  color: var(--amber-2);
+  color: var(--accent-2);
   white-space: nowrap;
 }
 
@@ -535,7 +658,7 @@ body {
 }
 </style>
 <noscript><style>#btn-start { display: none; }</style></noscript>
-<script defer src="./app.js?v=64"></script>
+<script defer src="./app.js?v=65"></script>
 </head>
 <body>
 
@@ -640,7 +763,7 @@ body {
       if (window.__QUIRK_BANK_STARTED) { return; }
       window.__QUIRK_BANK_STARTED = true;
       var script = document.createElement("script");
-      script.src = "./bank.js?v=64";
+      script.src = "./bank.js?v=65";
       script.async = true;
       script.onload = function () { window.__QUIRK_EARLY_BANK_FAILED = false; };
       script.onerror = function () {

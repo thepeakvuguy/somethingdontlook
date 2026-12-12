@@ -55,18 +55,20 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - Fonts are self-hosted, subset and preloaded. No request to Google.
 - CSS is inline. The document needs no stylesheet round trip.
 - One deferred shell script at first paint, one background bank request after it, one origin.
-- The cave draws into one canvas at art resolution (about 207 × 368) and CSS scales it by a whole number. There is no second full-screen copy.
-- The vignette and the five lamp glows are built once per size. No gradients are made per frame.
-- Zone props (vines, webs, crystals, lava) are seeded once per size. The loop only moves them.
+- The cave is baked once per size into two canvases, back and front, at art resolution (152 × 284 on a 320 px screen, 324 × 178 on a 1312 px screen). CSS scales them by a whole number. Each frame draws one depth slice of each layer, so the scene is continuous and cheap.
+- The vignette, the rock, the daylight and the warm glows are baked once per size. No gradients are made per frame.
+- Cave props (portal, ladders, timber brackets, moss, fungi, crystals, lava falls, rift walls) are painted into the two layers once per size. The loop only moves the depth slice, the lamp, motes, drips and glints.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
-- A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `index.html` is 17.9 KB raw and 5.3 KB gzip; the button is ready from the HTML, so the document alone is 5.4 KB on the wire before Start can be tapped. `app.js` is 36.5 KB raw and 12.7 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 62.9 KB raw or 26.6 KB gzip; the bank is requested after the first paint. A full visit weighs about 157.3 KB raw and 70.2 KB compressed (70.3 KB on the wire).
+- A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the baked scene; only a width change rebakes.
+- `index.html` is 20.6 KB raw and 6.0 KB gzip; the button is ready from the HTML, so the document alone is 6.0 KB on the wire before Start can be tapped. `app.js` is 40.9 KB raw and 14.0 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 70.1 KB raw or 28.6 KB gzip; the bank is requested after the first paint. A full visit weighs about 164.5 KB raw and 72.2 KB compressed (72.2 KB on the wire).
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
-  drips, no shake, and the palette crossfade is skipped. A phone that keeps 60 fps stays at
-  level 0, and the look does not change.
+  drips, no shake. A phone that keeps 60 fps stays at level 0, and the look does not change.
+- The scene is deterministic: no `Math.random` in the rock. The same depth always shows the same
+  place, and the camera height is exactly `depth × 0.5` art pixels. There is no loop and no fade
+  between pictures.
 - If `app.js` does not load, a plain message replaces the start button after 7 s. If the cave
   canvas cannot start, the game still plays and the start screen says so. A font failure adds
   a short note.
@@ -113,15 +115,28 @@ Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after 
 
 ## Zones
 
-| Depth | Zone | Colour |
-| --- | --- | --- |
-| 0 m | the entrance | warm brown |
-| 300 m | the moss passage | green |
-| 1,000 m | the dark zone | blue black |
-| 2,500 m | the crystal gallery | violet |
-| 4,500 m | the rift | red orange |
+| Depth | Zone | Panel | Text | Accent | Lowest ratio |
+| --- | --- | --- | --- | --- | --- |
+| 0 m | the entrance | `#1e150e` | `#ffe6c2` | `#f0b24a` | 7.68 |
+| 300 m | the moss passage | `#101a10` | `#e4f0d0` | `#a8d86a` | 8.66 |
+| 1,000 m | the dark zone | `#0c1622` | `#e8f1ff` | `#8fd3ff` | 7.83 |
+| 2,500 m | the crystal gallery | `#180f24` | `#f2e8ff` | `#e0a8ff` | 7.02 |
+| 4,500 m | the rift | `#22100b` | `#ffeade` | `#ff9e5e` | 7.70 |
 
-The palette crossfades as the camera passes a threshold. There is no black wipe.
+The lowest ratio in each zone is the placeholder on the input. Every other text pair is 8.88 or higher.
+
+The palette switches as the camera passes a threshold. The cave itself never fades, snaps back or loops. At 320 px the zone name shortens to `dark`, `crystal` or `rift` so the depth stays readable.
+
+## The cave
+
+One baked scene, 4,500 art px tall, is 9,000 m of cave at `PX_PER_M = 0.5`. A 1,000 m dive moves the camera 500 art px through the same rock, so the entrance, shaft, crystal gallery and rift are places on one map, not slides.
+
+- **Entrance:** daylight, a timber portal, rails, a cart and a lamp at the mouth.
+- **Shaft:** layered rock walls, stalactites hanging and stalagmites rising, wall ladders, timber brackets with lanterns, a broken support below 3,800 m.
+- **Moss passage:** green vines and moss on the lower walls.
+- **Dark zone:** glowing blue fungi and the first deep drop.
+- **Crystal gallery:** violet clusters with animated glints.
+- **Rift:** the walls pull back, lava falls run down the rock, and the dive ends in a lava river with black banks.
 
 ## Run it
 
