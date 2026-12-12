@@ -23,11 +23,41 @@ const bankInner = src.slice(bankStart, bankAssign).trimEnd();
 const rotMatch = /var ROTATION\s*=\s*\[/.exec(src);
 if (!rotMatch) throw new Error("rotation table missing");
 const rotation = arrayAt(rotMatch.index + rotMatch[0].indexOf("["));
+const rotationData = eval("(" + rotation + ")");
 
+function objectAt(text, start) {
+  let d = 0;
+  for (let i = start; i < text.length; i += 1) {
+    if (text[i] === "{") d += 1;
+    else if (text[i] === "}") { d -= 1; if (!d) return text.slice(start, i + 1); }
+  }
+  throw new Error("unclosed bank object");
+}
+const bankObjStart = bankInner.indexOf("{", bankInner.indexOf("var BANK"));
+const bankData = eval("(" + objectAt(bankInner, bankObjStart) + ")");
+const allRows = bankData.a.concat(bankData.b, bankData.c);
+const hintCounts = new Map();
+for (const row of allRows) hintCounts.set(row[1], (hintCounts.get(row[1]) || 0) + 1);
+const hints = Array.from(hintCounts.keys()).filter(h => hintCounts.get(h) > 1).sort();
+const hintIndex = new Map(hints.map((h, i) => [h, i]));
+for (const pool of ["a", "b", "c"]) {
+  bankData[pool] = bankData[pool].map(row => {
+    const next = row.slice();
+    if (hintIndex.has(next[1])) next[1] = hintIndex.get(next[1]);
+    return next;
+  });
+}
+const makeBankText = bankInner.slice(0, bankInner.indexOf("var BANK")).trimEnd()
+  .replace("hint: row[1]", "hint: typeof row[1] === \"number\" ? HINTS[row[1]] : row[1]");
+const table = rotationData.map(row => row.map(n => n.toString(36).padStart(2, "0")).join("")).join("");
+const unpack = "function unpack(s) { var out = [], i, j, row; for (i = 0; i < 120; i += 1) { row = []; for (j = 0; j < 7; j += 1) { row.push(parseInt(s.substr((i * 7 + j) * 2, 2), 36)); } out.push(row); } return out; }";
 const bankSource = [
   "(function () {",
-  bankInner,
-  "var ROTATION = " + rotation + ";",
+  makeBankText,
+  "var HINTS = " + JSON.stringify(hints) + ";",
+  "var BANK = " + JSON.stringify(bankData) + ";",
+  "var ROTATION = unpack(" + JSON.stringify(table) + ");",
+  unpack,
   "window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(BANK.c) }, rotation: ROTATION };",
   "})();"
 ].join("\n");

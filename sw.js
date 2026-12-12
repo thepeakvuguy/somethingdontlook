@@ -1,6 +1,6 @@
 /* QUIRK cache worker. Repeat visits load from the cache, first visits stay on the network. */
-var CACHE = "quirk-v58";
-var ASSETS = ["./index.html", "./app.js?v=58", "./fonts/ps2p.woff2?v=58", "./bank.js?v=58", "./fonts/pixelify.woff2?v=58"];
+var CACHE = "quirk-v59";
+var ASSETS = ["./index.html", "./app.js?v=59", "./fonts/ps2p.woff2?v=59", "./bank.js?v=59", "./fonts/pixelify.woff2?v=59"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {
