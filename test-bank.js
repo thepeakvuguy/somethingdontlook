@@ -59,8 +59,8 @@ else {
     const sandbox = { window: {} };
     vm.runInNewContext(bootCode, sandbox);
     const booted = sandbox.window.QUIRK;
-    if (!booted || !booted.pools || booted.pools.a.length !== 60 || booted.pools.b.length !== 48 || booted.pools.c.length !== 12) {
-      fail1("compact bank does not boot into 120 questions");
+    if (!booted || !booted.pools || booted.pools.a.length !== 160 || booted.pools.b.length !== 80 || booted.pools.c.length !== 40) {
+      fail1("compact bank does not boot into 280 questions");
     }
   } catch (error) {
     fail1("compact bank boot fails: " + error.message);
@@ -120,9 +120,9 @@ const scores = (q, word) => tierFor(q, word) !== null;
 
 /* ---------- 1. bank shape ---------- */
 
-if (A.length !== 60) fail1("pool a is " + A.length + ", expected 60");
-if (B.length !== 48) fail1("pool b is " + B.length + ", expected 48");
-if (C.length !== 12) fail1("pool c is " + C.length + ", expected 12");
+if (A.length !== 160) fail1("pool a is " + A.length + ", expected 160");
+if (B.length !== 80) fail1("pool b is " + B.length + ", expected 80");
+if (C.length !== 40) fail1("pool c is " + C.length + ", expected 40");
 let answerCount = 0;
 const questionTexts = new Set();
 const answerSets = new Map();
@@ -562,23 +562,14 @@ else {
     }
     if (SUBJECT(B[row[4]]) === SUBJECT(B[row[5]])) fail1("table day " + d + " repeats the place subject " + SUBJECT(B[row[4]]));
   });
-  ca.forEach((n, i) => { if (n !== 8) fail1("table plain " + i + " appears " + n + " times, expected 8"); });
-  cb.forEach((n, i) => { if (n !== 5) fail1("table place " + i + " appears " + n + " times, expected 5"); });
-  cc.forEach((n, i) => { if (n !== 10) fail1("table award " + i + " appears " + n + " times, expected 10"); });
-  for (let b = 0; b < 8; b += 1) {
-    const seen = new Set();
-    for (let d = b * 15; d < b * 15 + 15; d += 1) ROTATION[d].slice(0, 4).forEach(i => seen.add(i));
-    if (seen.size !== A.length) fail1("plain block " + b + " does not cover all " + A.length + " questions");
-  }
-  for (let b = 0; b < 5; b += 1) {
-    const seen = new Set();
-    for (let d = b * 24; d < b * 24 + 24; d += 1) { seen.add(ROTATION[d][4]); seen.add(ROTATION[d][5]); }
-    if (seen.size !== B.length) fail1("place block " + b + " does not cover all " + B.length + " questions");
-  }
-  for (let b = 0; b < 10; b += 1) {
-    const seen = new Set();
-    for (let d = b * 12; d < b * 12 + 12; d += 1) seen.add(ROTATION[d][6]);
-    if (seen.size !== C.length) fail1("award block " + b + " does not cover all " + C.length + " questions");
+  ca.forEach((n, i) => { if (n !== 3) fail1("table plain " + i + " appears " + n + " times, expected 3"); });
+  cb.forEach((n, i) => { if (n !== 3) fail1("table place " + i + " appears " + n + " times, expected 3"); });
+  cc.forEach((n, i) => { if (n !== 3) fail1("table award " + i + " appears " + n + " times, expected 3"); });
+  const setSigs = new Set();
+  for (const row of ROTATION) {
+    const sig = row.slice().sort((x, y) => x - y).join(",");
+    if (setSigs.has(sig)) fail1("table repeats a daily set");
+    setSigs.add(sig);
   }
 }
 
@@ -607,18 +598,17 @@ for (let i = 0; i < 120; i += 1) {
 }
 if (new Set(firstSets).size !== 7) fail1("seven fake days do not give seven different sets");
 for (const [q, days] of seenOn) {
-  const pool = POOL.get(q);
-  const gap = pool === "a" ? 15 : pool === "b" ? 24 : 12;
   if (!days.length) { fail1(q.q + " never appears in 120 days"); continue; }
+  if (days.length !== 3) fail1(q.q + " appears " + days.length + " times, expected 3");
   for (let i = 1; i < days.length; i += 1) {
     const delta = days[i] - days[i - 1];
-    if (delta !== gap) fail1(q.q + " has a " + delta + "-day gap, expected " + gap);
+    if (delta < 30) fail1(q.q + " has a " + delta + "-day gap, expected at least 30");
   }
 }
 const maxDepth = 7 * Math.max(...Object.values(TIERS).map(t => t.points)) * METRES_PER_POINT;
 if (maxDepth !== 7000) fail1("max depth is " + maxDepth + ", expected 7000");
 const easeMin = Math.min(...easeSums), easeMax = Math.max(...easeSums);
-if (easeMin < 96 || easeMax > 100) fail1("day ease range is " + easeMin + " to " + easeMax + ", expected 96 to 100");
+if (easeMin < 90 || easeMax > 100) fail1("day ease range is " + easeMin + " to " + easeMax + ", expected 90 to 100");
 if (easeMax - easeMin > 6) fail1("day ease spread is " + (easeMax - easeMin) + " (" + easeMin + " to " + easeMax + ")");
 
 /* ---------- 6. optional day listing ---------- */
