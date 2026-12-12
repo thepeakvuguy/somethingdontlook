@@ -456,9 +456,9 @@ window.Art = (function () {
         drawSpike(g, side === 0 ? sx + 1 : sx + len - bw - 1, y, sh, bw, true);
       }
 
-      if (depth > 250 && depth < 1100) { paintMoss(g, sx, y, len, side); }
-      if (depth > 1000 && depth < 2400) { paintFungi(g, sx, y, len, y); }
-      if (depth > 2100 && depth < 4500) { paintCluster(g, sx, y, len, y); }
+      if (depth >= 300 && depth < 1000) { paintMoss(g, sx, y, len, side); }
+      if (depth >= 1000 && depth < 2500) { paintFungi(g, sx, y, len, y); }
+      if (depth >= 2500 && depth < 4500) { paintCluster(g, sx, y, len, y); }
 
       y += 22 + Math.floor(hash(y * 23 + 13) * 32);
     }
@@ -558,8 +558,8 @@ window.Art = (function () {
   }
 
   function paintCrystals(g, w, h) {
-    var y = 1180;
-    while (y < 2220) {
+    var y = 1250;
+    while (y < 2250) {
       var side = hash(y * 3) > 0.5 ? 1 : 0;
       var l = wallL[y] || 20;
       var r = wallR[y] || 20;
@@ -576,7 +576,7 @@ window.Art = (function () {
 
   function paintGlints(w, h) {
     glints.length = 0;
-    for (var y = 1100; y < 2180; y += 19) {
+    for (var y = 1250; y < 2250; y += 19) {
       if (hash(y * 5) > 0.45) {
         glints.push({ y: y, x: Math.round((wallL[y] || 20) + 5), ph: hash(y) * 6.28 });
       } else {
@@ -592,7 +592,7 @@ window.Art = (function () {
     var y;
     for (i = 0; i < falls.length; i += 1) {
       var fx = Math.round(w * falls[i]);
-      for (y = 2280; y < top; y += 1) {
+      for (y = 2250; y < top; y += 1) {
         if (hash(y + i * 31) > 0.78) { continue; }
         g.fillStyle = "rgba(255,90,20,0.22)";
         g.fillRect(fx - 4, y, 13, 1);
@@ -631,7 +631,7 @@ window.Art = (function () {
 
     /* jagged rock wedges that lean in from the rift walls */
     for (i = 0; i < 16; i += 1) {
-      var ry = 2300 + i * 68 + Math.floor(hash(i * 7) * 26);
+      var ry = 2250 + i * 68 + Math.floor(hash(i * 7) * 26);
       var side = hash(i * 3) > 0.5 ? 1 : 0;
       var edge = side === 0 ? (wallL[ry] || 10) : w - (wallR[ry] || 10);
       var len = 12 + Math.floor(hash(i * 11) * 17);
@@ -648,7 +648,7 @@ window.Art = (function () {
   function paintPortal(g, w, h) {
     var left = Math.round(w * 0.10);
     var right = Math.round(w * 0.90);
-    var top = 96;
+    var top = 40;
     var x;
     g.fillStyle = "#2a1c10";
     g.fillRect(left, top, 5, 96);
@@ -1111,7 +1111,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var FUSE_BLOCKS = 22;
   var STORE_KEY = "quirk.dive.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=66";
+  var BANK_URL = "./bank.js?v=67";
 
   var DATA = window.QUIRK || null;
   var QUESTIONS = [];
@@ -1560,14 +1560,6 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     return { id: "entrance", short: "entrance", name: "the entrance", note: "The cave art did not start." };
   }
 
-  var THEME_COLOUR = {
-    entrance: "#1e150e",
-    moss: "#101a10",
-    dark: "#0c1622",
-    crystal: "#180f24",
-    rift: "#22100b"
-  };
-
   /* The art moves through the zones, so the panel follows the same depth. */
   function applyZone(zone) {
     if (!zone) { return; }
@@ -1575,7 +1567,11 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     if (document.body.getAttribute("data-zone") !== id) {
       document.body.setAttribute("data-zone", id);
       var meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) { meta.setAttribute("content", THEME_COLOUR[id]); }
+      if (meta) {
+        var panel = "";
+        try { panel = getComputedStyle(document.body).getPropertyValue("--panel").trim(); } catch (error) { panel = ""; }
+        if (panel) { meta.setAttribute("content", panel); }
+      }
     }
     if (zone.name === lastZone) { return; }
     lastZone = zone.name;

@@ -55,7 +55,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - Fonts are self-hosted, subset and preloaded. No request to Google.
 - CSS is inline. The document needs no stylesheet round trip.
 - One deferred shell script at first paint, one background bank request after it, one origin.
-- The cave is baked once per size into two canvases, back and front, at art resolution (152 × 284 on a 320 px screen, 324 × 178 on a 1312 px screen). CSS scales them by a whole number. Each frame draws one depth slice of each layer, so the scene is continuous and cheap.
+- The cave is baked once per size into two offscreen canvases, back and front, each the full world height: 152 × 4,500 on a 320 px screen (about 5.5 MB for the pair) and 324 × 4,500 on a 1312 px screen (about 11.7 MB for the pair). Each frame copies one viewport slice from each (152 × 284 at 320, 324 × 178 at 1312) and CSS scales the visible canvas by a whole number. The scene is continuous and cheap.
 - The vignette, the rock, the daylight and the warm glows are baked once per size. No gradients are made per frame.
 - Cave props (portal, ladders, timber brackets, moss, fungi, crystals, lava falls, rift walls) are painted into the two layers once per size. The loop only moves the depth slice, the lamp, motes, drips and glints.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
@@ -123,9 +123,9 @@ Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after 
 | 2,500 m | the crystal gallery | `#180f24` | `#f2e8ff` | `#e0a8ff` | 7.02 |
 | 4,500 m | the rift | `#22100b` | `#ffeade` | `#ff9e5e` | 7.70 |
 
-The lowest ratio in each zone is the placeholder on the input. Every other text pair is 8.88 or higher.
+The lowest ratio in each zone is the placeholder on the input. All zone text pairs pass AA. The fixed tier stamps sit outside the palette: Grit is 5.82, Shale 6.85, Quartz 13.68, Silver 12.21, Gold 10.12, Quirk 8.12, and the out-of-time stamp is 6.58. Every pair passes AA; the lowest is the Grit stamp at 5.82.
 
-The palette switches as the camera passes a threshold. The cave itself never fades, snaps back or loops. At 320 px the zone name shortens to `dark`, `crystal` or `rift` so the depth stays readable.
+The palette switches as the camera passes a threshold. The cave itself never fades, snaps back or loops. At 480 px and below the HUD shortens the question count and the zone name so the depth stays readable.
 
 ## The cave
 
