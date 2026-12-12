@@ -911,7 +911,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var FUSE_BLOCKS = 22;
   var STORE_KEY = "quirk.dive.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=63";
+  var BANK_URL = "./bank.js?v=64";
 
   var DATA = window.QUIRK || null;
   var QUESTIONS = [];
@@ -1583,7 +1583,6 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     var best = saveBest({ date: run.day || dayKey(), at: Date.now(), dive: run.dive || DIVE_NO, points: run.points, depth: depth, results: run.results });
     run.saved = best.saved;
     run.kept = best.kept;
-    loadedDay = dayKey();
     renderEnd(depth);
     show("end");
     if (window.Art) {
@@ -1740,21 +1739,22 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     }
   }
 
-  function todaySaved() {
+  /* The stored result, but only when it belongs to the run's own day. */
+  function storedRun(date) {
     try {
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) { return null; }
       var value = JSON.parse(raw);
       if (!validRun(value)) { return null; }
-      return value.date === dayKey() ? value : null;
+      return value.date === date ? value : null;
     } catch (error) {
       return null;
     }
   }
 
-  /* A replay never replaces a better result from today. */
+  /* A replay never replaces a better result from the same day. */
   function saveBest(value) {
-    var prior = todaySaved();
+    var prior = storedRun(value.date);
     if (prior && prior.points >= value.points) { return { saved: true, kept: prior }; }
     if (saveRun(value)) { return { saved: true, kept: null }; }
     return { saved: !!prior, kept: prior };
