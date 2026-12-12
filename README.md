@@ -14,6 +14,7 @@ Live at <https://quir.k.vu>.
 - An answer that is not in the list does not count and does not cost points. The clock keeps running.
 - The dive ends after the seventh question. The end card and the reload card both have a Replay button. A replay starts again at question one with a fresh clock. It is practice: the saved result is the best of the day, so a weaker replay does not replace it.
 - One dive a day is saved in `localStorage`. If storage is blocked or full, the dive still plays and the end screen says the result is not saved. A saved dive is checked before it is shown. One tab claims the local day while a dive is open; a second tab is told to finish the dive there.
+- The cave is one fixed place, not a fresh roll. Every dive passes the same four landmarks at 250 m (a wrecked mine cart), 690 m (a collapsed timber bridge), 1,490 m (a crystal shrine) and 2,990 m (a flooded shaft). The tunnel opens into a chamber every 610 m: a vertical shaft, a lava pool, a cavern of hanging roots or a stack of broken scaffolding, in that order. Passing props (chains, wall lanterns, swinging ropes, root tufts, crystal veins, moss, dripstone) sit every 200 m. A special prop or chamber kind does not repeat within 1,600 m. All of it comes from fixed seeds, so the same depth shows the same thing on every device, after every reload, in daily and unlimited mode alike.
 - A pass skips a question with no points and no penalty: the Pass button, Enter three times on an empty field, or the word `pass` in the field. The clock stops, the answer is shown in one line, and the dive moves on. A pass cannot submit a typed answer by accident; the triple-Enter gesture only arms on an empty field.
 - Unlimited mode has no day lock and no one-dive limit. It keeps its own best in `quirk.unlimited.v1`, apart from the daily result in `quirk.dive.v1`; a daily result is never overwritten by an unlimited run. The header shows an `Unlimited` tag and the end card is headed `Unlimited run`.
 - After a finished dive, the cached shell and bank can finish another dive with the network off. A reload offline keeps the saved result and the day lock.
@@ -58,12 +59,13 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - CSS is inline. The document needs no stylesheet round trip.
 - One deferred shell script at first paint, one background bank request after it, one origin.
 - The cave is baked once per size into six offscreen tiles of 1,150 art px (6,900 px tall in all), so old-iOS canvas limits are never hit. A 320 px screen bakes 305 px wide (about 8.4 MB for the six tiles), a 1312 px screen 437 px wide (about 12.1 MB). Each frame copies one viewport slice from the tile in view, and CSS scales the visible canvas by a whole number. The scene is continuous and cheap.
+- The camera puts your own depth just below the question card. It reads the card's height at the start of each question and slides that lead smoothly, so landmarks are in view when you pass them on a phone and on a desktop.
 - The vignette, the rock, the daylight and the warm glows are baked once per size. No gradients are made per frame.
 - Cave props (portal, ladders, timber brackets, moss, fungi, crystals, lava falls, rift walls) are painted into the two layers once per size. The loop only moves the depth slice, the lamp, motes, drips and glints.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the baked scene; only a width change rebakes.
-- `index.html` is 23.6 KB raw and 6.6 KB gzip; the button is ready from the HTML, so the document alone is 6.6 KB on the wire before Start can be tapped. `app.js` is 57.7 KB raw and 19.8 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 34.2 KB gzip; the bank is requested after the first paint. A full visit weighs about 184 KB raw and 78.7 KB compressed (78.7 KB on the wire). The v68 art was 14.0 KB gzip of app.js; the new art, blending, modes and pass add 5.6 KB gzip, of which the art is about 5 KB.
+- `index.html` is 23.6 KB raw and 6.6 KB gzip; the button is ready from the HTML, so the document alone is 6.6 KB on the wire before Start can be tapped. `app.js` is 73.4 KB raw and 25.2 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 40.4 KB gzip; the bank is requested after the first paint. A full visit weighs about 184 KB raw and 84.1 KB compressed (84.1 KB on the wire). The old v73 cave was 19.8 KB gzip of app.js; the landmarks, chambers, passing props, lantern light and new newt add 5.4 KB gzip.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
@@ -139,6 +141,11 @@ One baked world, 6,900 art px tall, is 9,200 m of cave at `PX_PER_M = 0.75` (a 7
 - **Dark zone:** glowing blue fungi and the first deep drop.
 - **Crystal gallery:** large violet prisms in front of the timber, with a bright tip and a dark base.
 - **Rift:** the walls pull back, lava falls run down the rock, and the dive ends in a lava river with black banks.
+- **Landmarks, once each:** the wrecked cart at 250 m, the broken bridge at 690 m, the crystal shrine at 1,490 m and the flooded shaft at 2,990 m.
+- **Chambers, every 610 m:** a dark chimney going up out of sight, a lava pool with its own fall, a cavern of thick hanging roots, and a stack of leaning scaffolding.
+- **Passing props:** chains, wall-bracket lanterns, swinging ropes, root tufts, crystal veins, moss curtains and dripstone. One every 200 m, no kind twice within 1,600 m.
+- **Light:** a single lamp hangs just below the card and the rock fades into darkness away from it. In-world lanterns and lava add their own small pools of light.
+- **The newt:** a great crested newt at the bottom left, with a flat head, two eyes on top, a jagged crest, an orange belly with dark spots, four toed legs and a tapering tail. It bobs, blinks, cheers, droops and falls with the game.
 
 ## Run it
 

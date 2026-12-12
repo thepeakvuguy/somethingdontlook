@@ -24,6 +24,8 @@ window.Art = (function () {
     zone: -1,
     nextBlink: 2200,
     blinkEnd: 0,
+    lead: 0,
+    leadTo: 0,
     t: 0
   };
 
@@ -114,13 +116,44 @@ window.Art = (function () {
     return mixCol(ZONES[mix.a].rock, ZONES[mix.b].rock, mix.t);
   }
 
-  function wallFraction(depth) {
-    if (depth > 4500) {
-      return 0.125 * (1 - clamp((depth - 4500) / 900, 0, 1)) + 0.03 * clamp((depth - 4500) / 900, 0, 1);
+  /* Fixed places: same depths on every device, reload and mode. */
+  var CHAMBERS = [
+    { at: 640, kind: "shaft" }, { at: 1260, kind: "lava" },
+    { at: 1880, kind: "roots" }, { at: 2500, kind: "scaffold" },
+    { at: 3120, kind: "shaft" }, { at: 3740, kind: "lava" },
+    { at: 4360, kind: "roots" }, { at: 4980, kind: "scaffold" },
+    { at: 5600, kind: "shaft" }, { at: 6220, kind: "lava" }
+  ];
+  var LANDMARKS = [
+    { at: 250, kind: "cart" }, { at: 690, kind: "bridge" },
+    { at: 1490, kind: "shrine" }, { at: 2990, kind: "flood" }
+  ];
+  var PROP_KINDS = ["chain", "bracket", "rope", "fungi", "roots", "vein", "moss", "dripstone"];
+
+  /* The tunnel opens wide at each chamber, then narrows again. */
+  function chamberBulge(depth) {
+    for (var i = 0; i < CHAMBERS.length; i += 1) {
+      var d = Math.abs(depth - CHAMBERS[i].at);
+      if (d < 100) {
+        var t = 1 - d / 100;
+        return t * t * (3 - 2 * t);
+      }
     }
-    var mix = zoneMix(depth);
-    if (mix.a === mix.b) { return ZONES[mix.a].wallW; }
-    return ZONES[mix.a].wallW + (ZONES[mix.b].wallW - ZONES[mix.a].wallW) * mix.t;
+    return 0;
+  }
+
+  function wallFraction(depth) {
+    var frac;
+    if (depth > 4500) {
+      frac = 0.125 * (1 - clamp((depth - 4500) / 900, 0, 1)) + 0.03 * clamp((depth - 4500) / 900, 0, 1);
+    } else {
+      var mix = zoneMix(depth);
+      frac = mix.a === mix.b ? ZONES[mix.a].wallW
+        : ZONES[mix.a].wallW + (ZONES[mix.b].wallW - ZONES[mix.a].wallW) * mix.t;
+    }
+    var bulge = chamberBulge(depth);
+    if (bulge > 0) { frac *= 1 - 0.7 * bulge; }
+    return frac;
   }
 
   var zoneHandler = null;
@@ -168,38 +201,127 @@ window.Art = (function () {
     return a.frames[index];
   }
 
-  var NEWT_PAL = { o: "#17130d", b: "#93b877", d: "#6b8a51", e: "#12100c", w: "#f6efd9", p: "#c98f86", m: "#3a2f22" };
+  /* A great crested newt: flat head, two eyes on top, jagged crest,
+     orange belly with dark spots, four small legs and a long tail. */
+  var NEWT_COL = {
+    o: "#1a1610", b: "#74894d", h: "#93a866", d: "#55663a",
+    f: "#e08a3a", s: "#43280f", c: "#8fa85e", k: "#d8a45a",
+    e: "#f6efd9", p: "#12100c", m: "#b5503e"
+  };
+
+  function newtFrame(pose, phase) {
+    var c = canvas(48, 26);
+    var g = c.getContext("2d");
+    var C = NEWT_COL;
+    function px(x, y, col) { g.fillStyle = C[col] || col; g.fillRect(x, y, 1, 1); }
+    function row(x0, x1, y, col) { for (var x = x0; x <= x1; x += 1) { px(x, y, col); } }
+    if (pose === "blink") { phase = 0; }
+    var bob = (pose === "idle" && (phase % 4 === 2 || phase % 4 === 3)) ? 1 : 0;
+    var dy = bob + (pose === "sad" ? 1 : 0) + (pose === "cheer" ? -1 : 0);
+    var sway = pose === "idle" ? [0, 1, 0, -1][phase % 4]
+      : (pose === "fall" ? [0, 1, 0][phase % 3] : 0);
+    var tailUp = pose === "cheer" ? 2 : 0;
+    var i, k, x, y;
+
+    /* long tapering tail, with a low fin and a wave */
+    for (i = 0; i < 13; i += 1) {
+      var t = i / 13;
+      var tx = 12 - i;
+      var ty = 13 + dy + Math.round(t * 3) + Math.round(sway * t * 2) - Math.round((1 - t) * tailUp);
+      var th = 1 + Math.round((1 - t) * 3);
+      for (k = 0; k < th; k += 1) {
+        px(tx, ty + k, k === 0 ? "h" : (k === th - 1 ? "d" : "b"));
+      }
+      px(tx, ty + th, "o");
+      if (i % 3 === 0 && i > 1) { px(tx, ty - 1, "d"); }
+    }
+
+    /* far legs first, dark and a little higher */
+    function leg(lx, near, raised) {
+      var col = near ? "b" : "d";
+      var edge = near ? "o" : "#33270f";
+      var ly = 17 + dy - (near ? 0 : 1);
+      px(lx, ly, edge); px(lx, ly + 1, col); px(lx + 1, ly + 2, col);
+      if (raised) {
+        px(lx + 2, ly + 2, col); px(lx + 3, ly + 1, edge);
+        return;
+      }
+      row(lx - 2, lx + 2, ly + 3, near ? "o" : "#33270f");
+      px(lx - 3, ly + 4, edge); px(lx - 1, ly + 4, edge); px(lx + 1, ly + 4, edge); px(lx + 3, ly + 4, edge);
+    }
+    leg(20, false, false);
+    leg(35, false, false);
+
+    /* slim body with an outline and an orange belly */
+    row(16, 30, 10 + dy, "o");
+    px(14, 11 + dy, "o"); row(15, 31, 11 + dy, "h"); px(32, 11 + dy, "o");
+    px(13, 12 + dy, "o"); row(14, 32, 12 + dy, "b"); px(33, 12 + dy, "o");
+    px(13, 13 + dy, "o"); row(14, 32, 13 + dy, "b"); px(33, 13 + dy, "o");
+    px(13, 14 + dy, "o"); row(14, 32, 14 + dy, "b"); px(33, 14 + dy, "o");
+    px(13, 15 + dy, "o"); row(14, 32, 15 + dy, "f"); px(33, 15 + dy, "o");
+    px(14, 16 + dy, "o"); row(15, 31, 16 + dy, "f"); px(32, 16 + dy, "o");
+    row(15, 31, 17 + dy, "o");
+    var spots = [[16, 15], [20, 15], [24, 15], [28, 15], [18, 16], [22, 16], [26, 16], [30, 16]];
+    for (i = 0; i < spots.length; i += 1) { px(spots[i][0], spots[i][1] + dy, "s"); }
+
+    /* broad flat head, two eyes on top, a small mouth */
+    row(35, 43, 8 + dy, "o");
+    px(33, 9 + dy, "o"); row(34, 44, 9 + dy, "h"); px(45, 9 + dy, "o");
+    px(32, 10 + dy, "o"); row(33, 45, 10 + dy, "h"); px(46, 10 + dy, "o");
+    for (y = 11; y <= 14; y += 1) { px(32, y + dy, "o"); row(33, 45, y + dy, "b"); px(46, y + dy, "o"); }
+    px(33, 15 + dy, "o"); row(34, 44, 15 + dy, "f"); px(45, 15 + dy, "o");
+    row(35, 44, 16 + dy, "o");
+    if (pose === "cheer" || pose === "fall") {
+      px(45, 15 + dy, "m"); px(46, 15 + dy, "o"); px(45, 16 + dy, "o");
+    } else {
+      px(45, 15 + dy, "o");
+    }
+    px(33, 7 + dy, "o"); px(34, 6 + dy, "o");
+    px(36, 7 + dy, "o"); px(37, 6 + dy, "e"); px(38, 7 + dy, "o");
+    px(42, 7 + dy, "o"); px(43, 6 + dy, "e"); px(44, 7 + dy, "o");
+    if (pose === "blink") {
+      px(37, 7 + dy, "o"); px(38, 7 + dy, "o");
+      px(43, 7 + dy, "o"); px(44, 7 + dy, "o");
+    } else {
+      px(37, 7 + dy, "p"); px(38, 6 + dy, "e");
+      px(43, 7 + dy, "p"); px(44, 6 + dy, "e");
+    }
+
+    /* the jagged male crest, high over the back */
+    var peaks = [16, 21, 26, 30];
+    var hts = [6, 7, 6, 4];
+    for (i = 0; i < peaks.length; i += 1) {
+      var hgt = pose === "sad" ? 1 : hts[i] + (pose === "cheer" ? 1 : 0);
+      for (k = 0; k < hgt; k += 1) {
+        var ww = Math.max(1, hgt - k);
+        for (x = 0; x < ww; x += 1) {
+          px(peaks[i] - (ww >> 1) + x, 9 - k + dy, k === hgt - 1 ? "k" : "c");
+        }
+      }
+    }
+
+    /* near legs with toes */
+    leg(16, true, false);
+    leg(28, true, pose === "cheer");
+    if (pose === "fall") {
+      px(11, 23 + dy, "o");
+      px(41, 23 + dy, "o");
+    }
+    return c;
+  }
+
+  function newtAnim(pose, count, fps) {
+    var frames = [];
+    for (var i = 0; i < count; i += 1) { frames.push(newtFrame(pose, i)); }
+    return { frames: frames, fps: fps };
+  }
 
   var NEWT = {
-    idle: anim([
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".obbbbbbbo.", "..o.bbb.o..", "...o...o...", "..........."],
-      ["p.........p", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".obbbbbbbo.", "..o.bbb.o..", "..o.....o..", "..........."],
-      ["...........", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".obbbbbbbo.", "..o.bbb.o..", "...o...o...", "...m...m..."],
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".obbbbbbbo.", "..o.bbb.om.", "...o...o.m.", "..........."]
-    ], NEWT_PAL, 4),
-
-    blink: anim([
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obdbbbdbo.", ".obbbbbbbo.", "..o.bbb.o..", "...o...o...", "..........."],
-      ["p.........p", "..ooooooo..", ".obbbbbbbo.", ".obbbbbbbo.", ".obbbbbbbo.", "..o.bbb.o..", "..o.....o..", "..........."]
-    ], NEWT_PAL, 8),
-
-    fall: anim([
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obwbbbwbo.", ".obbbbbbbo.", ".o.ooooo.o.", "...o...o...", "..........."],
-      ["...........", "..ooooooo..", ".obbbbbbbo.", ".obwbbbwbo.", ".obbbbbbbo.", ".o.o.b.o.o.", "...o...o...", "...m...m..."],
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obwbbbwbo.", ".obbbbbbbo.", ".o.ooooo.o.", "...o...o...", "..........."]
-    ], NEWT_PAL, 10),
-
-    sad: anim([
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obdbbbdbo.", ".obbbbbdbo.", "..o.bbb.o..", "...o...o...", "..........."],
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obdbbbdbo.", ".obbbbbdbo.", "..o.bbb.o..", "..o.....o..", "..........."]
-    ], NEWT_PAL, 3),
-
-    cheer: anim([
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".o.ooooo.o.", "...o...o...", "...m...m...", "..........."],
-      ["p.........p", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".o.ooooo.o.", "..o.....o..", "...m...m...", "..........."],
-      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".o.ooooo.o.", "..o.....o..", "...m...m...", "..........."],
-      ["p.........p", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".o.ooooo.o.", "...o...o...", "..m.....m..", "..........."]
-    ], NEWT_PAL, 8)
+    idle: newtAnim("idle", 4, 4),
+    blink: newtAnim("blink", 2, 8),
+    fall: newtAnim("fall", 3, 10),
+    sad: newtAnim("sad", 2, 3),
+    cheer: newtAnim("cheer", 4, 8)
   };
 
   var LAMP_PAL = { o: "#17130d", m: "#7a6446", g: "#f2b544", y: "#ffe9a8", k: "#2a2118" };
@@ -233,6 +355,7 @@ window.Art = (function () {
   var wallR = [];
   var glints = [];
   var items = [];
+  var ropes = [];
   var texA = null;
   var texB = null;
   var texC = null;
@@ -1032,11 +1155,11 @@ window.Art = (function () {
     g.fillStyle = grad;
     g.fillRect(0, y0, w, h);
 
-    /* one light, upper left */
+    /* the lantern is the only source: a hint at the left, dark to the right */
     var side = g.createLinearGradient(0, 0, w, 0);
-    side.addColorStop(0, "rgba(255,196,126,0.13)");
-    side.addColorStop(0.35, "rgba(255,180,110,0.04)");
-    side.addColorStop(1, "rgba(0,0,0,0.3)");
+    side.addColorStop(0, "rgba(255,196,126,0.06)");
+    side.addColorStop(0.32, "rgba(255,180,110,0.02)");
+    side.addColorStop(1, "rgba(0,0,0,0.42)");
     g.fillStyle = side;
     g.fillRect(0, y0, w, h);
 
@@ -1081,7 +1204,7 @@ window.Art = (function () {
       var lw = 34 + hash(li * 7.7) * 72;
       var lh = 26 + hash(li * 9.1) * 58;
       var ltone = rockAt(ly / PX_PER_M);
-      var lbase = scale(ltone, 0.34 + hash(li * 2.2) * 0.12);
+      var lbase = scale(ltone, 0.46 + hash(li * 2.2) * 0.12);
       for (var lk = 0; lk < lh; lk += 1) {
         var lww = Math.max(3, Math.round(lw * (0.62 + 0.38 * Math.sin(Math.PI * (0.06 + lk / lh * 0.88)))));
         g.fillStyle = lk < 2 ? rgb(lit(ltone, 0.14)) : rgb(lbase);
@@ -1129,6 +1252,14 @@ window.Art = (function () {
       g.fillRect(w - rt, y, 1, 1);
     }
 
+    /* chambers paint first, so timber and props sit inside them */
+    for (var chi = 0; chi < items.length; chi += 1) {
+      var chItem = items[chi];
+      if (chItem.type !== "chamber") { continue; }
+      if (chItem.y + 260 < y0 || chItem.y - 280 > y1) { continue; }
+      drawChamber(g, w, chItem);
+    }
+
     /* props, clipped so a tile edge never cuts one in half */
     for (var i = 0; i < items.length; i += 1) {
       var item = items[i];
@@ -1147,6 +1278,12 @@ window.Art = (function () {
       } else if (item.type === "fall") {
         if (item.y + item.len < y0 || item.y > y1) { continue; }
         drawFall(g, item);
+      } else if (item.type === "landmark") {
+        if (item.y + 150 < y0 || item.y - 180 > y1) { continue; }
+        drawLandmark(g, w, item);
+      } else if (item.type === "prop") {
+        if (item.y + 160 < y0 || item.y - 30 > y1) { continue; }
+        drawProp(g, w, item);
       }
     }
 
@@ -1185,6 +1322,618 @@ window.Art = (function () {
     g.restore();
   }
 
+  /* ---------------- fixed places ---------------- */
+
+  function wallAt(y) {
+    var iy = Math.max(0, Math.min(WORLD_H - 1, Math.round(y)));
+    return { l: wallL[iy] || 20, r: wallR[iy] || 20 };
+  }
+
+  function ring(g, cx, cy, r, col, hi) {
+    for (var a = 0; a < 48; a += 1) {
+      var x = Math.round(cx + Math.cos(a / 48 * 6.2832) * r);
+      var y = Math.round(cy + Math.sin(a / 48 * 6.2832) * r);
+      g.fillStyle = a % 8 === 0 ? hi : col;
+      g.fillRect(x, y, 1, 1);
+    }
+  }
+
+  function drawChain(g, x, y, len) {
+    var k;
+    for (k = 0; k < len; k += 3) {
+      var off = (k % 6 === 0) ? 1 : 0;
+      g.fillStyle = "#1a1a20";
+      g.fillRect(x + off, y + k, 2, 2);
+      g.fillStyle = "#6e6e7a";
+      g.fillRect(x + off, y + k, 1, 1);
+      g.fillStyle = "#9595a2";
+      g.fillRect(x + off + 1, y + k + 1, 1, 1);
+    }
+    g.fillStyle = "#8a8a96";
+    g.fillRect(x + 1, y + len, 1, 2);
+    g.fillRect(x, y + len + 2, 3, 1);
+    g.fillRect(x, y + len + 3, 1, 1);
+  }
+
+  function drawBracket(g, x, y, side) {
+    var inward = side === 0 ? 1 : -1;
+    var ax = side === 0 ? x : x - 13;
+    var k;
+    wood(g, ax, y, 13, 3, false);
+    for (k = 0; k < 6; k += 1) {
+      g.fillStyle = k === 0 ? "#a57c47" : "#5a3c1e";
+      g.fillRect(ax + (side === 0 ? 10 - k : 2 + k), y + 3 + k, 1, 1);
+    }
+    var lx = side === 0 ? x + 5 : x - 5;
+    g.fillStyle = "rgba(0,0,0,0.5)";
+    g.fillRect(lx, y + 3, 1, 7);
+    glowSpot(g, lx, y + 16, 44, "rgba(255,186,90,0.26)");
+    drawLantern(g, lx - 3, y + 10, false);
+    g.fillStyle = "rgba(255,214,140,0.5)";
+    g.fillRect(lx + inward, y + 3, 1, 1);
+  }
+
+  function drawRoots(g, w, y, seed, count, drop) {
+    var walls = wallAt(y);
+    var left = walls.l + 5;
+    var right = w - walls.r - 5;
+    if (right - left < 26) { return; }
+    g.fillStyle = "rgba(0,0,0,0.45)";
+    g.fillRect(left - 2, y - 4, right - left + 4, 5);
+    g.fillStyle = "rgba(120,150,90,0.2)";
+    g.fillRect(left - 2, y - 4, right - left + 4, 1);
+    for (var i = 0; i < count; i += 1) {
+      var rx = left + 3 + Math.floor(hash(seed + i * 3.1) * Math.max(1, right - left - 8));
+      var len = Math.round(drop * (0.55 + hash(seed + i * 4.7)));
+      var th = i % 3 === 0 ? 3 : 2;
+      for (var k = 0; k < len; k += 1) {
+        var wob = Math.round(Math.sin(k * 0.055 + i * 1.7) * (1 + k / len * 3));
+        var tw = k < len * 0.7 ? th : 1;
+        for (var q = 0; q < tw; q += 1) {
+          g.fillStyle = q === 0 ? "#54401e" : (q === tw - 1 ? "#251c0c" : "#3e3014");
+          g.fillRect(rx + wob + q, y - 4 + k, 1, 1);
+        }
+        if (k % 7 === 0) {
+          g.fillStyle = "rgba(150,176,96,0.45)";
+          g.fillRect(rx + wob + tw, y - 4 + k, 1, 1);
+        }
+      }
+      /* one side branch on the bigger roots */
+      if (i % 2 === 0 && len > 30) {
+        var by = y - 4 + Math.round(len * 0.35);
+        var bx = rx + Math.round(Math.sin(len * 0.35 * 0.055 + i * 1.7) * 3);
+        var dir = hash(seed + i * 9.1) > 0.5 ? 1 : -1;
+        for (k = 0; k < 14; k += 1) {
+          g.fillStyle = k < 2 ? "#54401e" : "#251c0c";
+          g.fillRect(bx + dir * k, by + Math.round(k * 0.8), 1, 1);
+        }
+      }
+      /* root tip, wet and pale */
+      g.fillStyle = "rgba(170,190,130,0.5)";
+      g.fillRect(rx + Math.round(Math.sin(len * 0.055 + i * 1.7) * 4), y - 4 + len, 2, 1);
+    }
+  }
+
+  function drawCrystalVein(g, x, y, seed, warm) {
+    var tone = warm
+      ? { hi: "#ffc79a", body: "#d4642e", dark: "#6d2408", tip: "#fff0d8", wet: "#fff" }
+      : { hi: "#dcbcff", body: "#9a6cda", dark: "#4a2c72", tip: "#fff", wet: "#fff" };
+    var n = 3 + Math.floor(hash(seed * 2.1) * 4);
+    g.fillStyle = "rgba(0,0,0,0.45)";
+    g.fillRect(x - 3, y - 8, 2, 20);
+    glowSpot(g, x + 5, y, 22, warm ? "rgba(255,130,40,0.16)" : "rgba(190,130,255,0.18)");
+    for (var i = 0; i < n; i += 1) {
+      crystal(g, x + i * 4 + Math.floor(hash(seed + i * 3.3) * 3), y + 2,
+        10 + Math.floor(hash(seed + i * 5.1) * 20), 3 + Math.floor(hash(seed + i * 7.7) * 4), tone, 1);
+    }
+  }
+
+  function drawMossCurtain(g, w, y, seed) {
+    var walls = wallAt(y);
+    var left = walls.l + 4;
+    var right = w - walls.r - 4;
+    if (right - left < 24) { return; }
+    var n = 6 + Math.floor(hash(seed * 3.1) * 5);
+    for (var i = 0; i < n; i += 1) {
+      var x = left + Math.floor(hash(seed + i * 4.3) * Math.max(1, right - left));
+      var len = 14 + Math.floor(hash(seed + i * 2.7) * 46);
+      for (var k = 0; k < len; k += 1) {
+        g.fillStyle = k < 2 ? "#6a8a4a" : (k % 7 === 0 ? "#43602f" : "#2f471f");
+        g.fillRect(x + Math.round(Math.sin(k * 0.2 + i) * 1.2), y - 2 + k, 1, 1);
+      }
+    }
+    g.fillStyle = "rgba(180,220,255,0.35)";
+    g.fillRect(left + 2, y - 2, Math.max(1, right - left - 4), 1);
+  }
+
+  function drawDripstone(g, w, y, seed) {
+    var walls = wallAt(y);
+    var left = walls.l + 4;
+    var right = w - walls.r - 4;
+    if (right - left < 30) { return; }
+    var tone = {
+      body: rgb(scale(rockAt(y / PX_PER_M), 0.8)),
+      hi: rgb(lit(rockAt(y / PX_PER_M), 0.4)),
+      dark: rgb(scale(rockAt(y / PX_PER_M), 0.4)),
+      tip: "rgba(220,236,245,0.8)",
+      wet: "rgba(200,232,255,0.8)"
+    };
+    var n = 3 + Math.floor(hash(seed * 2.9) * 3);
+    for (var i = 0; i < n; i += 1) {
+      var x = left + 4 + Math.floor(hash(seed + i * 3.7) * Math.max(1, right - left - 8));
+      spike(g, x, y, 8 + Math.floor(hash(seed + i * 5.3) * 22), 3, true, tone);
+      if (i < 2) { spike(g, x + 3, y + 14, 4 + Math.floor(hash(seed + i * 7.1) * 8), 2, false, tone); }
+    }
+  }
+
+  function drawProp(g, w, item) {
+    var walls = wallAt(item.y);
+    var side = item.side;
+    var x = side === 0 ? walls.l + 7 : w - walls.r - 7;
+    if (item.kind === "chain") {
+      drawChain(g, x, item.y, 34 + Math.floor(hash(item.seed * 2.2) * 60));
+      g.fillStyle = "#3a2a18";
+      g.fillRect(side === 0 ? x - 2 : x - 1, item.y - 3, 4, 2);
+    } else if (item.kind === "bracket") {
+      drawBracket(g, x, item.y, side);
+    } else if (item.kind === "rope") {
+      drawBracket(g, x, item.y, side);
+      g.fillStyle = "#c9b78a";
+      g.fillRect(side === 0 ? x + 4 : x - 5, item.y + 9, 1, 1);
+    } else if (item.kind === "fungi") {
+      drawFungi(g, side === 0 ? walls.l + 2 : w - walls.r - 22, item.y, 20, item.seed);
+      glowSpot(g, x, item.y, 18, "rgba(143,211,255,0.12)");
+    } else if (item.kind === "roots") {
+      drawRoots(g, w, item.y, item.seed, 4, 18);
+    } else if (item.kind === "vein") {
+      drawCrystalVein(g, x, item.y, item.seed, item.y / PX_PER_M > 4250);
+    } else if (item.kind === "moss") {
+      drawMossCurtain(g, w, item.y, item.seed);
+    } else if (item.kind === "dripstone") {
+      drawDripstone(g, w, item.y, item.seed);
+    }
+  }
+
+  /* ---------------- landmarks ---------------- */
+
+  function drawCart(g, w, y, seed) {
+    var depth = y / PX_PER_M;
+    var tone = rockAt(depth);
+    var walls = wallAt(y);
+    var x = Math.round(walls.l + 24);
+    var i, k;
+
+    /* broken rails and sleepers, long enough to read */
+    for (i = 0; i < 104; i += 13) {
+      g.fillStyle = "#2a1a0c";
+      g.fillRect(x - 36 + i, y + 70, 9, 4);
+      g.fillStyle = "#4a3418";
+      g.fillRect(x - 36 + i, y + 70, 9, 1);
+    }
+    for (i = 0; i < 112; i += 1) {
+      var bend = i > 72 ? Math.round((i - 72) * 0.55) : 0;
+      g.fillStyle = "#6a6a78";
+      g.fillRect(x - 40 + i, y + 74 - bend, 1, 1);
+      g.fillStyle = "#9a9aa6";
+      g.fillRect(x - 40 + i, y + 74 - bend, 1, 1);
+      g.fillStyle = "#2a2a32";
+      g.fillRect(x - 40 + i, y + 78 - bend, 1, 1);
+    }
+
+    /* the cart, tipped to the right */
+    for (k = 0; k < 34; k += 1) {
+      var bx = x + Math.round(k * 0.24);
+      var bw = 46 + Math.round(k * 0.12);
+      g.fillStyle = k === 0 ? "#241407" : "#2a1a0c";
+      g.fillRect(bx, y + 8 + k, bw, 1);
+      g.fillStyle = "#7d5830";
+      g.fillRect(bx + 1, y + 8 + k, bw - 2, 1);
+      if (k === 1) {
+        g.fillStyle = "#c49a5c";
+        g.fillRect(bx + 1, y + 8 + k, bw - 4, 1);
+      }
+      if (k % 7 === 0) {
+        g.fillStyle = "#2a1608";
+        g.fillRect(bx, y + 8 + k, bw, 1);
+      }
+      if (k === 10 || k === 24) {
+        g.fillStyle = "#3b3b44";
+        g.fillRect(bx, y + 8 + k, bw, 3);
+        g.fillStyle = "#9a9aa6";
+        g.fillRect(bx + 4, y + 8 + k, 1, 1);
+        g.fillRect(bx + bw - 7, y + 8 + k, 1, 1);
+      }
+    }
+    g.fillStyle = "#1a0f06";
+    g.fillRect(x + 2, y + 9, 43, 3);
+    g.fillStyle = rgb(lit(tone, 0.5));
+    g.fillRect(x + 2, y + 8, 43, 1);
+
+    /* sound rear wheel */
+    ring(g, x + 12, y + 52, 9, "#2a2a32", "#9a9aa6");
+    for (i = 0; i < 4; i += 1) {
+      g.fillStyle = "#6a6a78";
+      g.fillRect(x + 12 + Math.round(Math.cos(i * 1.57) * 8), y + 52 + Math.round(Math.sin(i * 1.57) * 8), 1, 1);
+    }
+    g.fillStyle = "#c8c8d2";
+    g.fillRect(x + 12, y + 52, 1, 1);
+
+    /* front wheel, broken and half sunk */
+    for (i = 0; i < 22; i += 1) {
+      var a = 0.5 + i / 22 * 4.4;
+      g.fillStyle = i % 7 === 0 ? "#9a9aa6" : "#2a2a32";
+      g.fillRect(x + 42 + Math.round(Math.cos(a) * 8), y + 54 + Math.round(Math.sin(a) * 8), 1, 1);
+    }
+    g.fillStyle = "#6a6a78";
+    g.fillRect(x + 35, y + 49, 7, 1);
+    g.fillRect(x + 42, y + 50, 3, 1);
+
+    /* spilled ore */
+    for (i = 0; i < 22; i += 1) {
+      var ox = x + 30 + Math.floor(hash(seed + i * 3.7) * 56);
+      var oy = y + 76 - Math.floor(hash(seed + i * 5.1) * 7);
+      var ot = mixCol(tone, [255, 214, 150], 0.3 + hash(seed + i) * 0.3);
+      g.fillStyle = rgb(scale(ot, 0.7));
+      g.fillRect(ox, oy, 2 + Math.floor(hash(seed + i * 7.3) * 4), 2);
+      g.fillStyle = rgb(lit(ot, 0.55));
+      g.fillRect(ox, oy, 1, 1);
+    }
+
+    /* a fallen beam leaning off the wall */
+    for (i = 0; i < 44; i += 1) {
+      g.fillStyle = i < 2 ? "#c49a5c" : "#6a4a26";
+      g.fillRect(walls.l - 4 + i, y + 34 + Math.round(i * 0.62), 3, 2);
+    }
+    glowSpot(g, x + 18, y + 30, 74, "rgba(255,190,100,0.14)");
+  }
+
+  function drawBridge(g, w, y, seed) {
+    var walls = wallAt(y);
+    var left = walls.l - 4;
+    var right = w - walls.r + 4;
+    var span = right - left;
+    if (span < 50) { return; }
+    var sag = 13;
+    var i, k;
+    /* two heavy beams, sagging */
+    for (i = 0; i <= span; i += 1) {
+      var sy = y + 8 + Math.round(Math.sin(i / span * Math.PI) * sag);
+      g.fillStyle = i < 2 ? "#a57c47" : "#6a4a26";
+      g.fillRect(left + i, sy, 1, 5);
+      g.fillStyle = "#2a1608";
+      g.fillRect(left + i, sy + 5, 1, 2);
+      g.fillStyle = "#8a6538";
+      g.fillRect(left + i, sy, 1, 1);
+    }
+    /* the deck: planks, with the middle gone */
+    for (i = 9; i < span - 9; i += 12) {
+      if (i > span * 0.43 && i < span * 0.61) { continue; }
+      var px = left + i;
+      var py = y + 8 + Math.round(Math.sin(i / span * Math.PI) * sag) - 4;
+      if (hash(seed + i * 1.7) > 0.8) {
+        for (k = 0; k < 16; k += 1) {
+          g.fillStyle = k < 2 ? "#a57c47" : "#5a3c1e";
+          g.fillRect(px + Math.round(k * 0.45), py + 4 + k, 9, 1);
+        }
+      } else {
+        g.fillStyle = "#7d5830";
+        g.fillRect(px, py, 10, 4);
+        g.fillStyle = "#c49a5c";
+        g.fillRect(px, py, 10, 1);
+        g.fillStyle = "rgba(0,0,0,0.55)";
+        g.fillRect(px, py + 4, 10, 1);
+      }
+    }
+    /* the break: a dark gap with splintered ends */
+    var gap0 = left + Math.round(span * 0.43);
+    var gap1 = left + Math.round(span * 0.61);
+    g.fillStyle = "rgba(0,0,0,0.55)";
+    g.fillRect(gap0, y + 4, gap1 - gap0, 10);
+    for (i = 0; i < 6; i += 1) {
+      g.fillStyle = i % 2 ? "#8a6538" : "#5a3c1e";
+      g.fillRect(gap0 - 2 - i, y + 9 + i, 4, 2);
+      g.fillRect(gap1 - 2 + i, y + 9 + i, 4, 2);
+    }
+    /* ropes and a lantern hanging in the gap */
+    for (i = 0; i < 2; i += 1) {
+      var rx = left + Math.round(span * (i === 0 ? 0.445 : 0.585));
+      var rlen = 48 + i * 16;
+      for (k = 0; k < rlen; k += 1) {
+        g.fillStyle = k % 5 === 0 ? "#8a7a5a" : "#c9b78a";
+        g.fillRect(rx + Math.round(Math.sin(k * 0.09) * 2), y + 12 + k, 1, 1);
+      }
+      g.fillStyle = "#8a7a5a";
+      g.fillRect(rx, y + 12 + rlen, 2, 2);
+    }
+    glowSpot(g, left + 12, y + 26, 66, "rgba(255,180,80,0.22)");
+    g.fillStyle = "#3a2a18";
+    g.fillRect(left + 10, y - 4, 2, 10);
+    drawLantern(g, left + 7, y + 6, false);
+  }
+
+  function drawShrine(g, w, y, seed) {
+    var depth = y / PX_PER_M;
+    var cx = Math.round(w * 0.5);
+    var tone = rockAt(depth);
+    var i, k;
+    var stone = rgb(scale(tone, 0.72));
+    var stoneHi = rgb(lit(tone, 0.38));
+    var top = y + 2;
+
+    glowSpot(g, cx, top + 46, 96, "rgba(196,140,255,0.22)");
+
+    /* plinth: three stone courses */
+    for (k = 0; k < 3; k += 1) {
+      var cw = 86 - k * 8;
+      g.fillStyle = stone;
+      g.fillRect(cx - (cw >> 1), top + 62 + k * 11, cw, 10);
+      g.fillStyle = stoneHi;
+      g.fillRect(cx - (cw >> 1), top + 62 + k * 11, cw, 1);
+      g.fillStyle = "rgba(0,0,0,0.45)";
+      g.fillRect(cx - (cw >> 1), top + 71 + k * 11, cw, 1);
+      for (i = 10; i < cw - 8; i += 15) {
+        g.fillStyle = "rgba(0,0,0,0.35)";
+        g.fillRect(cx - (cw >> 1) + i, top + 62 + k * 11, 1, 9);
+      }
+    }
+    /* pillars and lintel */
+    for (i = 0; i < 2; i += 1) {
+      var px = cx + (i === 0 ? -38 : 30);
+      g.fillStyle = stone;
+      g.fillRect(px, top, 8, 64);
+      g.fillStyle = stoneHi;
+      g.fillRect(px, top, 1, 64);
+      g.fillStyle = "rgba(0,0,0,0.45)";
+      g.fillRect(px + 7, top, 1, 64);
+      for (k = 0; k < 4; k += 1) {
+        g.fillStyle = "rgba(0,0,0,0.3)";
+        g.fillRect(px + 1, top + 10 + k * 14, 6, 1);
+      }
+    }
+    g.fillStyle = stone;
+    g.fillRect(cx - 46, top - 10, 92, 12);
+    g.fillStyle = stoneHi;
+    g.fillRect(cx - 46, top - 10, 92, 1);
+    g.fillStyle = "rgba(0,0,0,0.45)";
+    g.fillRect(cx - 46, top - 1, 92, 1);
+    g.fillStyle = rgb(scale(tone, 0.5));
+    g.fillRect(cx - 26, top, 52, 2);
+
+    /* the crystal at the heart, tall enough to read */
+    var toneC = { hi: "#e6c8ff", body: "#a878e6", dark: "#4a2c72", tip: "#ffffff", wet: "#ffffff" };
+    crystal(g, cx, top + 62, 74, 12, toneC, 1);
+    crystal(g, cx - 22, top + 62, 30, 7, toneC, 1);
+    crystal(g, cx + 23, top + 62, 26, 6, toneC, 1);
+    glowSpot(g, cx, top + 40, 40, "rgba(224,168,255,0.34)");
+    g.fillStyle = "#f4e6ff";
+    g.fillRect(cx - 1, top + 4, 1, 1);
+    g.fillRect(cx - 18, top + 22, 1, 1);
+    g.fillRect(cx + 14, top + 50, 1, 1);
+
+    /* candles */
+    for (i = 0; i < 2; i += 1) {
+      var kx = cx + (i === 0 ? -30 : 28);
+      g.fillStyle = "#d8c8a8";
+      g.fillRect(kx, top + 56, 2, 6);
+      g.fillStyle = "#ffe9a8";
+      g.fillRect(kx, top + 54, 1, 2);
+      glowSpot(g, kx, top + 54, 12, "rgba(255,220,140,0.4)");
+    }
+    g.fillStyle = "rgba(120,160,80,0.5)";
+    g.fillRect(cx - 38, top + 94, 18, 2);
+    g.fillRect(cx + 18, top + 94, 22, 2);
+  }
+
+  function drawFlood(g, w, y, seed) {
+    var depth = y / PX_PER_M;
+    var walls = wallAt(y);
+    var left = walls.l + 2;
+    var right = w - walls.r - 2;
+    if (right - left < 40) { return; }
+    var tone = rockAt(depth);
+    var top = y + 34;
+    var bot = y + 112;
+    var i, k;
+
+    /* a stone ledge above the water */
+    g.fillStyle = rgb(scale(tone, 0.55));
+    g.fillRect(left, top - 18, right - left, 18);
+    g.fillStyle = rgb(lit(tone, 0.42));
+    g.fillRect(left, top - 18, right - left, 2);
+    g.fillStyle = "rgba(0,0,0,0.5)";
+    g.fillRect(left, top - 2, right - left, 2);
+
+    /* deep water */
+    for (k = top; k < bot; k += 1) {
+      var t = (k - top) / (bot - top);
+      g.fillStyle = "rgb(" + Math.round(8 + t * 4) + "," + Math.round(22 + t * 8) + "," + Math.round(30 + t * 10) + ")";
+      g.fillRect(left + 1, k, right - left - 2, 1);
+    }
+    /* surface and ripples */
+    g.fillStyle = "rgba(160,225,235,0.6)";
+    g.fillRect(left + 2, top, right - left - 4, 1);
+    g.fillStyle = "rgba(200,240,245,0.35)";
+    g.fillRect(left + 4, top + 1, right - left - 10, 1);
+    for (i = 0; i < 8; i += 1) {
+      var rx = left + 6 + Math.floor(hash(seed + i * 3.1) * Math.max(1, right - left - 20));
+      var rw = 8 + Math.floor(hash(seed + i * 5.7) * 18);
+      g.fillStyle = "rgba(150,215,230,0.22)";
+      g.fillRect(rx, top + 8 + (i % 5) * 12, rw, 1);
+    }
+    /* the zone's glow, reflected */
+    var z = zoneFor(depth);
+    g.fillStyle = "rgba(" + z.glow[0] + "," + z.glow[1] + "," + z.glow[2] + ",0.1)";
+    g.fillRect(left + 3, top + 2, right - left - 6, 18);
+
+    /* a broken ladder going under the surface */
+    var lx = left + 12;
+    for (k = 0; k < 56; k += 1) {
+      var sway = Math.round(Math.sin(k * 0.16) * 1.5);
+      var under = y + 8 + k > top;
+      g.fillStyle = under ? "#2a2a32" : "#7d5830";
+      g.fillRect(lx + sway, y + 8 + k, 3, 1);
+      g.fillRect(lx + 14 + sway, y + 8 + k, 3, 1);
+      if (k % 9 === 0) {
+        g.fillStyle = under ? "#3a4a52" : "#a57c47";
+        g.fillRect(lx + sway, y + 8 + k, 17, 2);
+      }
+    }
+
+    /* a half-sunk wheel on the right */
+    ring(g, right - 28, top + 12, 9, "#2a2a32", "#6a6a78");
+    g.fillStyle = "rgba(8,20,28,0.9)";
+    g.fillRect(right - 40, top + 12, 24, 9);
+    g.fillStyle = "rgba(160,225,235,0.35)";
+    g.fillRect(right - 38, top + 12, 20, 1);
+
+    /* wet lip and moss */
+    g.fillStyle = "rgba(120,160,80,0.45)";
+    g.fillRect(left + 4, top - 4, 16, 2);
+    g.fillRect(right - 22, top - 4, 16, 2);
+    glowSpot(g, w * 0.5, top + 6, 60, "rgba(120,200,220,0.1)");
+  }
+
+  function drawLandmark(g, w, item) {
+    if (item.kind === "cart") { drawCart(g, w, item.y, item.seed); }
+    else if (item.kind === "bridge") { drawBridge(g, w, item.y, item.seed); }
+    else if (item.kind === "shrine") { drawShrine(g, w, item.y, item.seed); }
+    else if (item.kind === "flood") { drawFlood(g, w, item.y, item.seed); }
+  }
+
+  /* ---------------- chambers ---------------- */
+
+  function drawChamber(g, w, item) {
+    var y = item.y;
+    var walls = wallAt(y);
+    var left = walls.l + 3;
+    var right = w - walls.r - 3;
+    if (right - left < 40) { return; }
+    var i, k;
+    if (item.kind === "shaft") {
+      var cx = Math.round((left + right) * 0.5);
+      var top = y - 176;
+      var sw = Math.min(58, right - left - 10);
+      /* a dark chimney rising out of sight */
+      for (k = 0; k < 216; k += 1) {
+        var flare = Math.round(Math.sin(k / 216 * Math.PI) * 4);
+        g.fillStyle = k < 6 ? "rgba(10,8,10,0.86)" : "rgba(4,4,6,0.9)";
+        g.fillRect(cx - (sw >> 1) - flare, top + k, sw + flare * 2, 1);
+        if (k % 14 === 0) {
+          g.fillStyle = "rgba(255,200,140,0.1)";
+          g.fillRect(cx - (sw >> 1) - flare, top + k, 2, 1);
+        }
+      }
+      /* rough rock lips, so the chimney is a hole in rock, not a box */
+      for (k = 0; k < 216; k += 1) {
+        var wob = Math.round(Math.sin(k * 0.05 + 1) * 2);
+        var st2 = rockAt((top + k) / PX_PER_M);
+        g.fillStyle = rgb(scale(st2, 0.52));
+        g.fillRect(cx - (sw >> 1) + wob, top + k, 2, 1);
+        g.fillRect(cx + (sw >> 1) - 2 - wob, top + k, 2, 1);
+        g.fillStyle = rgba(lit(st2, 0.35), 0.4);
+        g.fillRect(cx - (sw >> 1) + wob, top + k, 1, 1);
+      }
+      /* lit rims and rungs */
+      g.fillStyle = "rgba(255,214,160,0.2)";
+      g.fillRect(cx - (sw >> 1) - 1, top, 2, 210);
+      g.fillStyle = "rgba(0,0,0,0.5)";
+      g.fillRect(cx + (sw >> 1) - 1, top, 3, 210);
+      for (k = 0; k < 9; k += 1) {
+        g.fillStyle = "#4a3a28";
+        g.fillRect(cx + (sw >> 1) - 10, top + 20 + k * 18, 8, 2);
+        g.fillStyle = "#8a6a44";
+        g.fillRect(cx + (sw >> 1) - 10, top + 20 + k * 18, 8, 1);
+      }
+      /* a lip at the mouth */
+      g.fillStyle = "rgba(0,0,0,0.55)";
+      g.fillRect(cx - (sw >> 1) - 6, y + 28, sw + 12, 4);
+      g.fillStyle = "rgba(255,220,170,0.16)";
+      g.fillRect(cx - (sw >> 1) - 4, y + 28, sw + 8, 1);
+      glowSpot(g, cx, top + 30, 30, "rgba(160,190,220,0.06)");
+    } else if (item.kind === "lava") {
+      var lx = Math.round((left + right) * 0.5);
+      var top2 = y + 6;
+      /* a fall from the wall feeds the pool */
+      drawFall(g, { y: y - 120, len: 130, x: lx + 16, seed: item.seed });
+      /* the pool */
+      for (k = 0; k < 26; k += 1) {
+        var t2 = k / 26;
+        var pw = Math.round((44 + t2 * 30) * Math.sqrt(1 - t2 * t2 * 0.7));
+        g.fillStyle = "rgba(" + Math.round(120 + t2 * 120) + "," + Math.round(30 + t2 * 40) + ",6,0.95)";
+        g.fillRect(lx - pw, top2 + 32 + k, pw * 2, 1);
+        g.fillStyle = "rgba(255,190,90,0.4)";
+        g.fillRect(lx - pw + 3, top2 + 32 + k, 2, 1);
+      }
+      g.fillStyle = "rgba(255,226,150,0.85)";
+      g.fillRect(lx - 8, top2 + 34, 16, 1);
+      for (i = 0; i < 9; i += 1) {
+        g.fillStyle = i % 2 ? "#ffce7a" : "#ff8a2a";
+        g.fillRect(lx - 30 + Math.floor(hash(item.seed + i * 3.3) * 60), top2 + 30 - Math.floor(hash(item.seed + i * 5.1) * 30), 1, 1);
+      }
+      glowSpot(g, lx, top2 + 44, 90, "rgba(255,120,30,0.3)");
+      /* rock banks around the pool, warm light on the lip */
+      var bankTone = rockAt(y / PX_PER_M);
+      for (k = 0; k < 18; k += 1) {
+        var bankW = 6 + k;
+        g.fillStyle = rgb(scale(bankTone, 0.46));
+        g.fillRect(left, top2 + 34 + k, bankW, 1);
+        g.fillRect(right - bankW, top2 + 34 + k, bankW, 1);
+      }
+      g.fillStyle = rgb(scale(bankTone, 0.3));
+      g.fillRect(left, top2 + 52, right - left, 10);
+      g.fillStyle = rgb(lit(bankTone, 0.4));
+      g.fillRect(left, top2 + 52, right - left, 1);
+      g.fillStyle = "rgba(255,140,50,0.5)";
+      g.fillRect(left + 6, top2 + 52, right - left - 12, 1);
+    } else if (item.kind === "roots") {
+      drawRoots(g, w, y - 120, item.seed, 16, 90);
+      drawFungi(g, left + 8, y - 10, 26, item.seed + 2.2);
+      drawMoss(g, left + 4, y - 6, 22, item.seed + 4.4);
+      glowSpot(g, w * 0.5, y, 60, "rgba(120,170,90,0.08)");
+    } else if (item.kind === "scaffold") {
+      var sx = Math.round((left + right) * 0.5) - 34;
+      for (k = 0; k < 3; k += 1) {
+        var oy = y - 60 + k * 52;
+        var ox = sx + (k % 2 ? 6 : 0);
+        wood(g, ox, oy, 9, 38, true);
+        wood(g, ox + 54, oy - 6 + k * 3, 9, 36, true);
+        wood(g, ox, oy, 63, 7, false);
+        wood(g, ox + 6, oy + 10, 47, 4, false);
+        g.fillStyle = "rgba(0,0,0,0.4)";
+        g.fillRect(ox + 2, oy + 7, 60, 3);
+        for (i = 0; i < 6; i += 1) {
+          g.fillStyle = i === 0 ? "#a57c47" : "#5a3c1e";
+          g.fillRect(ox + 4 + i, oy + 7 + i, 1, 1);
+        }
+      }
+      g.fillStyle = "#7d5830";
+      g.fillRect(sx + 18, y + 44, 30, 4);
+      g.fillStyle = "#c49a5c";
+      g.fillRect(sx + 18, y + 44, 30, 1);
+      glowSpot(g, sx + 30, y - 20, 40, "rgba(255,180,80,0.16)");
+      drawLantern(g, sx + 26, y - 34, false);
+      g.fillStyle = "#3a2a18";
+      g.fillRect(sx + 27, y - 40, 1, 6);
+    }
+  }
+
+  /* ropes are drawn live, so they can swing */
+  function drawRopes(now, scroll) {
+    for (var i = 0; i < ropes.length; i += 1) {
+      var r = ropes[i];
+      var sy = r.y - scroll;
+      if (sy < -20 || sy > H + 20) { continue; }
+      var sway = Math.sin(now / 900 + r.seed) * 2.5;
+      for (var k = 0; k < r.len; k += 1) {
+        var x = r.x + Math.round(sway * (k / r.len));
+        viewCtx.fillStyle = k % 9 === 0 ? "#8a7a5a" : "#c9b78a";
+        viewCtx.fillRect(x, Math.round(sy + k), 1, 1);
+      }
+      viewCtx.fillStyle = "#8a7a5a";
+      viewCtx.fillRect(r.x + Math.round(sway), Math.round(sy + r.len), 2, 2);
+    }
+  }
+
   function buildItems(w) {
     items.length = 0;
     glints.length = 0;
@@ -1204,9 +1953,15 @@ window.Art = (function () {
         type: "ledge", y: y, side: hash(y * 3.1) > 0.5 ? 1 : 0, seed: y * 1.7
       });
     }
-    /* square-set timber, with a lantern on one in three */
+    /* square-set timber, with a lantern on one in three. A landmark keeps
+       the shaft clear, so its own art is not hidden by a frame. */
     var n = 0;
     for (y = 200; y < WORLD_H - 120; y += 168 + Math.floor(hash(y * 5.9) * 56)) {
+      var frameClear = true;
+      for (i = 0; i < LANDMARKS.length; i += 1) {
+        if (Math.abs(y - LANDMARKS[i].at * PX_PER_M) < 140) { frameClear = false; }
+      }
+      if (!frameClear) { continue; }
       items.push({
         type: "frame", y: y, seed: y * 2.1, lantern: n % 2 === 0 ? (n % 4 < 2 ? 1 : 2) : 0
       });
@@ -1216,6 +1971,11 @@ window.Art = (function () {
     for (y = 120; y < WORLD_H - 320; y += 230 + Math.floor(hash(y * 7.3) * 150)) {
       var depth = y / PX_PER_M;
       if (depth > 4400 && hash(y * 1.9) > 0.5) { continue; }
+      var ladClear = true;
+      for (i = 0; i < LANDMARKS.length; i += 1) {
+        if (Math.abs(y - LANDMARKS[i].at * PX_PER_M) < 90) { ladClear = false; }
+      }
+      if (!ladClear) { continue; }
       items.push({
         type: "ladder", y: y, len: 80 + Math.floor(hash(y * 3.3) * 130),
         side: hash(y * 4.4) > 0.5 ? 1 : 0
@@ -1231,6 +1991,47 @@ window.Art = (function () {
         x: side === 0 ? edge + 8 : edge - 8, seed: hash(y) * 9
       });
     }
+    /* fixed landmarks: one of each, at a set depth */
+    for (i = 0; i < LANDMARKS.length; i += 1) {
+      items.push({ type: "landmark", y: LANDMARKS[i].at * PX_PER_M, kind: LANDMARKS[i].kind, seed: 40 + i * 13.7 });
+    }
+    /* fixed chambers, same places on every device */
+    for (i = 0; i < CHAMBERS.length; i += 1) {
+      var chamberY = CHAMBERS[i].at * PX_PER_M;
+      if (chamberY > WORLD_H - 120) { continue; }
+      items.push({ type: "chamber", y: chamberY, kind: CHAMBERS[i].kind, seed: 70 + i * 9.7 });
+    }
+    /* passing props: one every 200 m, no kind within 1,600 m of itself */
+    var slot = 0;
+    for (y = 300; y < WORLD_H - 140; y += 150) {
+      slot += 1;
+      if (chamberBulge(y / PX_PER_M) > 0.12) { continue; }
+      var nearLandmark = false;
+      for (i = 0; i < LANDMARKS.length; i += 1) {
+        if (Math.abs(y - LANDMARKS[i].at * PX_PER_M) < 120) { nearLandmark = true; }
+      }
+      if (nearLandmark) { continue; }
+      items.push({
+        type: "prop", y: y, kind: PROP_KINDS[(slot * 3) % 8],
+        side: hash(slot * 2.7) > 0.5 ? 1 : 0, seed: slot * 4.1
+      });
+    }
+    /* ropes swing in the live layer, from the same fixed spots */
+    ropes.length = 0;
+    for (i = 0; i < items.length; i += 1) {
+      if (items[i].type !== "prop" || items[i].kind !== "rope") { continue; }
+      var ropeItem = items[i];
+      var riy = Math.max(0, Math.min(WORLD_H - 1, Math.round(ropeItem.y)));
+      var rl = wallL[riy] || 20;
+      var rr = wallR[riy] || 20;
+      ropes.push({
+        y: ropeItem.y + 10,
+        x: ropeItem.side === 0 ? rl + 12 : w - rr - 12,
+        len: 46 + Math.floor(hash(ropeItem.seed * 2.3) * 54),
+        seed: ropeItem.seed
+      });
+    }
+
     /* glints sit on the crystal ledges */
     for (i = 0; i < items.length; i += 1) {
       var item = items[i];
@@ -1289,10 +2090,17 @@ window.Art = (function () {
     });
   }
 
+  /* One lamp, low and left. The rock fades into darkness away from it. */
   function buildVignette() {
-    vignette = viewCtx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.8);
-    vignette.addColorStop(0, "rgba(0,0,0,0)");
-    vignette.addColorStop(1, "rgba(0,0,0,0.38)");
+    var lx = W * 0.13;
+    var ly = s.lead + 52;
+    var near = Math.min(W, H) * 0.16;
+    var far = Math.max(W, H) * 0.9;
+    vignette = viewCtx.createRadialGradient(lx, ly, near, lx, ly, far);
+    vignette.addColorStop(0, "rgba(2,2,3,0)");
+    vignette.addColorStop(0.42, "rgba(2,2,3,0.16)");
+    vignette.addColorStop(0.75, "rgba(2,2,3,0.42)");
+    vignette.addColorStop(1, "rgba(2,2,3,0.66)");
   }
 
   function seedScene() {
@@ -1305,8 +2113,14 @@ window.Art = (function () {
   }
 
   function drawWorld(now, scroll) {
-    var y = scroll;
     var dst = 0;
+    if (scroll < 0) {
+      var pad = Math.min(H, -scroll);
+      viewCtx.fillStyle = "#050302";
+      viewCtx.fillRect(0, 0, W, pad);
+      dst = pad;
+    }
+    var y = Math.max(0, scroll);
     while (dst < H) {
       var index = Math.floor(y / TILE_H);
       var off = y - index * TILE_H;
@@ -1328,7 +2142,8 @@ window.Art = (function () {
     var mix = zoneMix(s.shown);
     var sway = reduce ? 0 : Math.round(Math.sin(now / 1000));
     var x = Math.round(W * 0.1) + sway;
-    var rope = Math.round(H * 0.2);
+    /* the lamp hangs just below the card, so its light is always in view */
+    var rope = Math.round(s.lead + 34);
     for (var y = 0; y < rope; y += 1) {
       viewCtx.fillStyle = (y & 3) === 0 ? "#4a3d2a" : "#7a6a4a";
       viewCtx.fillRect(x + 8, y, 1, 1);
@@ -1480,9 +2295,9 @@ window.Art = (function () {
       if (zoneHandler) { zoneHandler(ZONES[index]); }
     }
 
-    var scroll = Math.round(s.shown * PX_PER_M);
-    if (scroll < 0) { scroll = 0; }
-    if (scroll > WORLD_H - H) { scroll = Math.max(0, WORLD_H - H); }
+    s.lead += (s.leadTo - s.lead) * 0.12;
+    if (Math.abs(s.leadTo - s.lead) < 0.5) { s.lead = s.leadTo; }
+    var scroll = Math.round(s.shown * PX_PER_M - s.lead);
 
     var shakeX = 0;
     var shakeY = 0;
@@ -1498,16 +2313,18 @@ window.Art = (function () {
 
     if (tiles.length) { drawWorld(now, scroll); }
 
+    drawRopes(now, scroll);
     drawGlints(now, scroll);
     drawLamp(now);
     drawDrips(dt, index);
     drawMotes(now, index);
-    drawNewt(now);
 
     if (vignette) {
       viewCtx.fillStyle = vignette;
       viewCtx.fillRect(0, 0, W, H);
     }
+    /* the mascot stays readable: it sits in front of the dark corners */
+    drawNewt(now);
 
     if (s.flash > 0) {
       viewCtx.fillStyle = "rgba(255,236,180," + (s.flash * 0.4).toFixed(3) + ")";
@@ -1593,6 +2410,7 @@ window.Art = (function () {
     lastCH = ch;
     W = nextW;
     H = Math.max(180, Math.floor(ch / k));
+    if (!s.leadTo) { s.leadTo = Math.round(H * 0.56); s.lead = s.leadTo; }
 
     view.width = W;
     view.height = H;
@@ -1624,6 +2442,14 @@ window.Art = (function () {
     resize();
     window.addEventListener("resize", onResize);
     document.addEventListener("visibilitychange", wake);
+    wake();
+  }
+
+  function setLead(px) {
+    var next = clamp(Math.round(px), Math.round(H * 0.3), Math.round(H * 0.92));
+    if (Math.abs(next - s.leadTo) < 6) { return; }
+    s.leadTo = next;
+    buildVignette();
     wake();
   }
 
@@ -1684,6 +2510,7 @@ window.Art = (function () {
   return {
     init: init,
     setDepth: setDepth,
+    setLead: setLead,
     descendTo: descendTo,
     mood: mood,
     hit: hit,
@@ -1739,7 +2566,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=73";
+  var BANK_URL = "./bank.js?v=79";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
@@ -2451,6 +3278,17 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     ask();
   }
 
+  /* Keep the player's own depth just below the card, whatever its height. */
+  function updateLead() {
+    if (!window.Art || !cave) { return; }
+    var card = document.querySelector("#screen-dive .card");
+    if (!card || screens.dive.classList.contains("hidden")) { return; }
+    var cw = cave.clientWidth || 1;
+    var world = window.Art.world ? window.Art.world() : null;
+    var aw = (world && world.w) || 1;
+    window.Art.setLead(Math.round(card.getBoundingClientRect().bottom * (aw / cw)) + 10);
+  }
+
   /* One clock: it only runs while the field is open. No separate preview time. */
   function ask() {
     var question = QUESTIONS[run.index];
@@ -2475,6 +3313,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     if (window.Art) { window.Art.mood("idle"); }
 
     $("answer").focus();
+    requestAnimationFrame(updateLead);
     countdown(ANSWER_MS, function () {
       if (run.phase === "typing") { finishQuestion("timeout", $("answer").value.trim()); }
     });
@@ -2612,10 +3451,10 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     return keys.length ? keys[0] : "any answer";
   }
 
-  function next() {
+  function next(ev) {
     if (run.phase !== "reveal") { return; }
-    /* a held or repeated Enter must not skip past the reveal */
-    if (Date.now() < nextReadyAt) { return; }
+    /* a held or repeated Enter must not skip past the reveal; a tap always works */
+    if (ev && ev.detail === 0 && Date.now() < nextReadyAt) { return; }
     if (run.index === QUESTIONS.length - 1) {
       finish();
       return;
@@ -3113,6 +3952,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     } else {
       try {
         window.Art.init(cave);
+        requestAnimationFrame(updateLead);
+        window.addEventListener("resize", function () { requestAnimationFrame(updateLead); });
         window.Art.setPalettes(palettes);
         window.Art.onPalette(applyPalette);
         window.Art.onZone(applyZone);
