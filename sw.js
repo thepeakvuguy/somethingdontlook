@@ -1,6 +1,6 @@
 /* QUIRK cache worker. Repeat visits load from the cache, first visits stay on the network. */
-var CACHE = "quirk-v21";
-var ASSETS = ["./index.html", "./app.js?v=21", "./fonts/ps2p.woff2?v=19", "./fonts/pixelify.woff2?v=19"];
+var CACHE = "quirk-v22";
+var ASSETS = ["./index.html", "./app.js?v=22", "./fonts/ps2p.woff2?v=19", "./fonts/pixelify.woff2?v=19"];
 
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (cache) {
@@ -25,9 +25,11 @@ self.addEventListener("fetch", function (event) {
   if (request.mode === "navigate") {
     event.respondWith(fetch(request).then(function (response) {
       var copy = response.clone();
-      caches.open(CACHE).then(function (cache) { cache.put("./index.html", copy); });
+      caches.open(CACHE).then(function (cache) { cache.put("./index.html", copy); }).catch(function () {});
       return response;
-    }).catch(function () { return caches.match("./index.html"); }));
+    }).catch(function () {
+      return caches.match("./index.html").then(function (hit) { return hit || Response.error(); }).catch(function () { return Response.error(); });
+    }));
     return;
   }
 
@@ -36,9 +38,9 @@ self.addEventListener("fetch", function (event) {
     return fetch(request).then(function (response) {
       if (response.ok) {
         var copy = response.clone();
-        caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
+        caches.open(CACHE).then(function (cache) { cache.put(request, copy); }).catch(function () {});
       }
       return response;
     });
-  }));
+  }).catch(function () { return fetch(request); }));
 });

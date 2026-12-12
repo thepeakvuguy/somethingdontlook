@@ -12,7 +12,7 @@ Live at <https://quir.k.vu>.
 - One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.
 - Your depth carries over between questions, and the cave changes with it.
 - An answer that is not in the list does not count and does not cost points. The clock keeps running.
-- The dive ends after the seventh question. One dive a day is saved in `localStorage`.
+- The dive ends after the seventh question. One dive a day is saved in `localStorage`. If storage is blocked or full, the dive still plays and the end screen says the result is not saved. A saved dive is checked before it is shown.
 - The day changes at local midnight, not UTC. A dive already running keeps its seven questions to the end.
 
 ## Files
@@ -54,7 +54,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: about 76 KB raw, 26 KB gzip.
+- `app.js` is minified: 77.7 KB raw, 26.6 KB gzip. One visit weighs about 107.5 KB raw, 45.6 KB compressed, before headers.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
@@ -75,7 +75,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - Safari 15 has no `overscroll-behavior`. A passive touch guard stops the downward drag at
   the top of the page, which is the gesture that triggers pull-to-refresh.
 - The answer field is 20px (iOS does not zoom on focus) and turns off autocapitalise,
-  autocorrect and spellcheck.
+  autocorrect and spellcheck. It caps at 60 characters; the longest accepted answer is 44.
 - `touch-action: manipulation`, `-webkit-tap-highlight-color: transparent` and
   `user-select: none` (text stays selectable in the field) stop double-tap zoom and
   long-press selection without changing play.
@@ -99,7 +99,7 @@ Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after 
 ## Not matched
 
 - The 3 second preview time. The user asked for one timer, so a question gets 25 seconds total.
-- Three free games a day, accounts, streaks, archives, packs, party mode and 22 languages. Not built.
+- A free account, three games a day, numbered games and packs, Jelly multiplayer, leagues, pearls and cosmetics, and localisation. Not built.
 
 ## Zones
 
@@ -115,7 +115,8 @@ The palette crossfades as the camera passes a threshold. There is no black wipe.
 
 ## Run it
 
-There is no build. Serve the folder:
+No build is needed to serve the folder. `app.js` is already built:
+
 
 ```
 python3 -m http.server 3000

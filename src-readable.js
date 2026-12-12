@@ -436,7 +436,8 @@ window.Art = (function () {
     var sway = Math.floor(now / 420) % 2 === 0 ? 0 : 1;
     for (var y = 0; y < length; y++) {
       var dx = Math.round(Math.sin(y / 24 + sway * 0.6) * 1.4);
-      viewCtx.fillStyle = y % 4 === 0 ? "#4a3d2a" : "#7a6a4a";
+      if (y % 4 === 0) { viewCtx.fillStyle = "#4a3d2a"; }
+      else if (y % 4 === 1) { viewCtx.fillStyle = "#7a6a4a"; }
       viewCtx.fillRect(x + dx, y, 1, 1);
     }
   }
@@ -502,7 +503,8 @@ window.Art = (function () {
       var y0 = Math.round(((v.y0 - scroll * 0.7) % H + H) % H);
       for (var y = 0; y < v.len; y++) {
         var wob = Math.round(Math.sin((y + now / 620) / 6) * 2);
-        viewCtx.fillStyle = y % 7 === 0 ? "#8fc463" : "#3f6b2c";
+        if (y % 7 === 0) { viewCtx.fillStyle = "#8fc463"; }
+        else if (y % 7 === 1) { viewCtx.fillStyle = "#3f6b2c"; }
         viewCtx.fillRect(v.x + wob, (y0 + y) % H, 1, 1);
       }
     }
@@ -655,17 +657,16 @@ window.Art = (function () {
     var j;
     var moteFrame = Math.floor(now / 300);
     var moteStep = quality === 0 ? 1 : (quality === 1 ? 2 : 3);
+    viewCtx.globalAlpha = 0.65;
     for (j = 0; j < motes.length; j += moteStep) {
       var m = motes[j];
       if (!reduce) {
         m.y += m.sp * 0.4;
         if (m.y > H) { m.y = 0; m.x = Math.floor(Math.random() * W); }
       }
-      var mote = DUST.frames[(moteFrame + m.ph) % 4];
-      viewCtx.globalAlpha = 0.65;
-      viewCtx.drawImage(mote, m.x, Math.round(m.y));
-      viewCtx.globalAlpha = 1;
+      viewCtx.drawImage(DUST.frames[(moteFrame + m.ph) % 4], m.x, Math.round(m.y));
     }
+    viewCtx.globalAlpha = 1;
 
     drawNewt(now);
 
@@ -722,7 +723,7 @@ window.Art = (function () {
       s.nextBlink = now + 2400 + Math.random() * 2600;
     }
 
-    render(now, dt);
+    try { render(now, dt); } catch (error) { running = false; return; }
 
     /* With reduced motion the cave can settle. Redraw only on a state change. */
     if (reduce && !cam.on && s.mood === "idle" && s.blend === 0 && s.flash === 0 && s.shake === 0) {
@@ -739,7 +740,9 @@ window.Art = (function () {
 
   function onResize() {
     window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(resize, 150);
+    resizeTimer = window.setTimeout(function () {
+      try { resize(); } catch (error) { running = false; }
+    }, 150);
   }
 
   /* Integer scale: every art pixel is exactly k screen pixels, so nothing blurs. */
@@ -864,8 +867,7 @@ window.Art = (function () {
     mood: mood,
     hit: hit,
     reset: reset,
-    zoneAt: zoneFor,
-    quality: function () { return quality; }
+    zoneAt: zoneFor
   };
 })();
 } catch (error) {
@@ -3630,7 +3632,7 @@ window.QUIRK = {
     ],
   }
 };
-/* QUIRK game logic. Plain browser JavaScript, no build step. */
+/* QUIRK game logic. Readable source; app.js is the minified build. */
 (function () {
   "use strict";
 
@@ -3822,6 +3824,10 @@ var ROTATION = [
 
   function depthOf(points) { return points * METRES_PER_POINT; }
 
+  function rankOf(result) {
+    return result && result.tier && TIERS[result.tier] ? TIERS[result.tier] : null;
+  }
+
   function metres(value) { return value.toLocaleString("en-US") + " m"; }
 
   function zoneFor(depth) {
@@ -3836,9 +3842,9 @@ var ROTATION = [
   function noteZone(depth) {
     var zone = zoneFor(depth);
     var label = $("zone-now");
-    label.textContent = zone.name;
     if (zone.name === lastZone) { return; }
     lastZone = zone.name;
+    label.textContent = zone.name;
     label.classList.remove("pulse");
     void label.offsetWidth;
     label.classList.add("pulse");
@@ -3903,6 +3909,7 @@ var ROTATION = [
     window.clearInterval(run.tick);
     window.clearTimeout(run.timeout);
     window.clearInterval(countTimer);
+    window.clearTimeout(refuseTimer);
     setDay();
     run = { index: 0, points: 0, results: [], phase: "idle", tick: 0, timeout: 0, day: dayKey(), dive: DIVE_NO };
     $("dive-label").textContent = "Dive #" + DIVE_NO;
@@ -4035,9 +4042,12 @@ var ROTATION = [
   function finish() {
     run.phase = "done";
     var depth = depthOf(run.points);
-    saveRun({ date: run.day || dayKey(), at: Date.now(), dive: run.dive || DIVE_NO, points: run.points, depth: depth, results: run.results });
+    var saved = saveRun({ date: run.day || dayKey(), at: Date.now(), dive: run.dive || DIVE_NO, points: run.points, depth: depth, results: run.results });
     loadedDay = dayKey();
     renderEnd(depth);
+    if (!saved) {
+      $("end-note").textContent = "Your result is not saved. Storage is blocked or full.";
+    }
     show("end");
     if (window.Art) {
       window.Art.setDepth(depth);
@@ -4069,23 +4079,24 @@ var ROTATION = [
 
     var list = $("results");
     list.innerHTML = "";
-    run.results.forEach(function (result) {
+    var results = Array.isArray(run.results) ? run.results : [];
+    results.forEach(function (result) {
+      if (!result) { return; }
+      var rank = rankOf(result);
       var li = document.createElement("li");
       var chip = document.createElement("span");
       var answer = document.createElement("span");
       var tier = document.createElement("span");
 
-      chip.className = "chip " + (result.tier ? TIERS[result.tier].css : "tier-miss");
+      chip.className = "chip " + (rank ? rank.css : "tier-miss");
       answer.className = "r-answer";
       answer.textContent = result.answer || "no answer";
       var sub = document.createElement("small");
-      sub.textContent = result.question;
+      sub.textContent = result.question || "";
       answer.appendChild(sub);
 
-      tier.className = "r-tier" + (result.tier ? "" : " miss");
-      tier.textContent = result.tier
-        ? TIERS[result.tier].name + " +" + result.points
-        : "0 pts";
+      tier.className = "r-tier" + (rank ? "" : " miss");
+      tier.textContent = rank ? rank.name + " +" + result.points : "0 pts";
 
       li.appendChild(chip);
       li.appendChild(answer);
@@ -4097,8 +4108,10 @@ var ROTATION = [
   }
 
   function shareText() {
-    var names = run.results.map(function (result) {
-      return result.tier ? TIERS[result.tier].name : "Miss";
+    var results = Array.isArray(run.results) ? run.results : [];
+    var names = results.map(function (result) {
+      var rank = rankOf(result);
+      return rank ? rank.name : "Miss";
     }).join(" · ");
     return "QUIRK #" + (run.dive || DIVE_NO) + " — " + metres(depthOf(run.points)) + "\n" + names + "\nhttps://quir.k.vu";
   }
@@ -4113,7 +4126,11 @@ var ROTATION = [
     }
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+      try {
+        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+      } catch (error) {
+        done(false);
+      }
       return;
     }
 
@@ -4123,17 +4140,50 @@ var ROTATION = [
     field.style.position = "fixed";
     field.style.opacity = "0";
     document.body.appendChild(field);
-    field.select();
     var ok = false;
-    try { ok = document.execCommand("copy"); } catch (error) { ok = false; }
-    document.body.removeChild(field);
+    try {
+      field.select();
+      ok = document.execCommand("copy");
+    } catch (error) {
+      ok = false;
+    }
+    if (field.parentNode) { document.body.removeChild(field); }
     done(ok);
   }
 
   /* ---------- storage ---------- */
 
+  function validResult(result) {
+    if (!result || typeof result !== "object") { return false; }
+    if (typeof result.question !== "string" || typeof result.answer !== "string") { return false; }
+    if (typeof result.points !== "number" || !isFinite(result.points)) { return false; }
+    if (result.tier === null || result.tier === undefined) { return result.points === 0; }
+    if (typeof result.tier !== "string" || !TIERS[result.tier]) { return false; }
+    return result.points === TIERS[result.tier].points;
+  }
+
+  function validRun(value) {
+    if (!value || typeof value !== "object") { return false; }
+    if (typeof value.date !== "string" || typeof value.at !== "number" || !isFinite(value.at)) { return false; }
+    if (typeof value.dive !== "number" || !isFinite(value.dive) || value.dive < 1) { return false; }
+    if (typeof value.points !== "number" || !isFinite(value.points) || value.points < 0 || value.points > 700) { return false; }
+    if (typeof value.depth !== "number" || !isFinite(value.depth) || value.depth !== value.points * METRES_PER_POINT) { return false; }
+    if (!Array.isArray(value.results) || value.results.length !== 7) { return false; }
+    var total = 0;
+    for (var i = 0; i < value.results.length; i += 1) {
+      if (!validResult(value.results[i])) { return false; }
+      total += value.results[i].points;
+    }
+    return total === value.points;
+  }
+
   function saveRun(value) {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(value)); } catch (error) { /* private mode */ }
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(value));
+      return true;
+    } catch (error) {
+      return false;
+    }
   }
 
   function loadRun() {
@@ -4141,9 +4191,12 @@ var ROTATION = [
       var raw = localStorage.getItem(STORE_KEY);
       if (!raw) { return null; }
       var value = JSON.parse(raw);
-      if (!value) { return null; }
+      if (!validRun(value)) {
+        localStorage.removeItem(STORE_KEY);
+        return null;
+      }
       if (value.date === dayKey()) { return value; }
-      if (value.at && value.at > Date.now() + 60000) { return value; }
+      if (value.at > Date.now() + 60000) { return value; }
       return null;
     } catch (error) {
       return null;
@@ -4243,9 +4296,11 @@ var ROTATION = [
 
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(function () {
-        if (!document.fonts.check('16px "Press Start 2P"')) {
-          warn("A font did not load. The text uses a fallback.");
-        }
+        try {
+          if (!document.fonts.check('16px "Press Start 2P"')) {
+            warn("A font did not load. The text uses a fallback.");
+          }
+        } catch (error) { /* keep the game */ }
       }, function () {});
     }
 
@@ -4256,7 +4311,11 @@ var ROTATION = [
   function registerWorker() {
     if (registerWorker.done || !("serviceWorker" in navigator)) { return; }
     registerWorker.done = true;
-    navigator.serviceWorker.register("./sw.js").catch(function () {});
+    try {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    } catch (error) {
+      registerWorker.done = false;
+    }
   }
 
   boot();

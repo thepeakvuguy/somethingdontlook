@@ -5,6 +5,7 @@
    The readable source is the source of truth. app.js is minified and cannot be
    read by name here. */
 const fs = require("fs");
+const path = require("path");
 
 const args = process.argv.slice(2);
 const srcPath = args.length && !args[0].startsWith("--") ? args[0] : "src-readable.js";
@@ -15,11 +16,12 @@ const fail1 = msg => { if (fail.length < 80) fail.push(msg); };
 
 /* ---------- load the bank, the table and the real functions ---------- */
 
-function objectAt(start) {
+function objectAt(start, text) {
+  const t = text || src;
   let d = 0;
-  for (let i = start; i < src.length; i += 1) {
-    if (src[i] === "{") d += 1;
-    else if (src[i] === "}") { d -= 1; if (d === 0) return src.slice(start, i + 1); }
+  for (let i = start; i < t.length; i += 1) {
+    if (t[i] === "{") d += 1;
+    else if (t[i] === "}") { d -= 1; if (d === 0) return t.slice(start, i + 1); }
   }
   throw new Error("unclosed object");
 }
@@ -45,11 +47,30 @@ function grab(name) {
 const w = {};
 const bankMatch = src.match(/window\.QUIRK\s*=\s*\{/);
 if (!bankMatch) { console.error("FAIL: no window.QUIRK in " + srcPath); process.exit(1); }
-eval("w.QUIRK = " + objectAt(bankMatch.index + bankMatch[0].indexOf("{")));
+const srcBank = objectAt(bankMatch.index + bankMatch[0].indexOf("{"));
+eval("w.QUIRK = " + srcBank);
 const DATA = w.QUIRK;
-const TIERS = { grit: 10, shale: 15, quartz: 30, silver: 60, gold: 85, quirk: 100 };
+const tierMatch = src.match(/var TIERS\s*=\s*\{/);
+if (!tierMatch) { console.error("FAIL: no TIERS in " + srcPath); process.exit(1); }
+const TIERS = eval("(" + objectAt(tierMatch.index + tierMatch[0].lastIndexOf("{")) + ")");
 const TIER_NAMES = Object.keys(TIERS);
-const DIVE_EPOCH = Math.floor(Date.UTC(2026, 0, 1) / 86400000);
+const epochMatch = src.match(/var DIVE_EPOCH\s*=\s*([^;]+);/);
+if (!epochMatch) { console.error("FAIL: no DIVE_EPOCH in " + srcPath); process.exit(1); }
+const DIVE_EPOCH = eval(epochMatch[1]);
+const mppMatch = src.match(/var METRES_PER_POINT\s*=\s*([^;]+);/);
+if (!mppMatch) { console.error("FAIL: no METRES_PER_POINT in " + srcPath); process.exit(1); }
+const METRES_PER_POINT = eval(mppMatch[1]);
+const appPath = path.join(path.dirname(srcPath), "app.js");
+if (!fs.existsSync(appPath)) fail1("app.js is missing");
+else {
+  const appSrc = fs.readFileSync(appPath, "utf8");
+  const appMatch = appSrc.match(/window\.QUIRK\s*=\s*\{/);
+  if (!appMatch) fail1("app.js has no bank");
+  else {
+    const appBank = eval("(" + objectAt(appMatch.index + appMatch[0].indexOf("{"), appSrc) + ")");
+    if (JSON.stringify(DATA) !== JSON.stringify(appBank)) fail1("app.js bank is stale; rebuild app.js");
+  }
+}
 const rotMatch = src.match(/var ROTATION\s*=\s*\[/);
 const ROTATION = rotMatch ? eval(arrayAt(rotMatch.index + rotMatch[0].indexOf("["))) : null;
 if (!ROTATION) { console.error("FAIL: no ROTATION table"); process.exit(1); }
@@ -97,6 +118,7 @@ for (const q of ALL) {
   for (const key of keys) {
     if (key !== norm(key)) fail1(q.q + " has an unnormalised key: " + key);
     if (key.length < 2) fail1(q.q + " has a one-letter key: " + key);
+    if (key.length > 60) fail1(q.q + " has an answer longer than the 60-character input: " + key);
     if (seen.has(key)) fail1(q.q + " repeats the key " + key);
     seen.add(key);
     const hit = tierFor(q, key);
@@ -310,7 +332,6 @@ else {
 const ease = q => Object.values(q.answers).filter(t => t === "grit" || t === "shale").length;
 const seenOn = new Map(ALL.map(q => [q, []]));
 const easeSums = [];
-let sevenDistinct = true;
 const firstSets = [];
 for (let i = 0; i < 60; i += 1) {
   const date = dayStr(i);
@@ -329,7 +350,7 @@ for (let i = 0; i < 60; i += 1) {
   easeSums.push(set.reduce((n, q) => n + ease(q), 0));
   if (i < 7) firstSets.push(set.map(q => q.q).sort().join("|"));
 }
-if (new Set(firstSets).size !== 7) { sevenDistinct = false; fail1("seven fake days do not give seven different sets"); }
+if (new Set(firstSets).size !== 7) fail1("seven fake days do not give seven different sets");
 for (const [q, days] of seenOn) {
   const pool = POOL.get(q);
   const gap = pool === "a" ? 8 : pool === "b" ? 12 : 6;
@@ -339,7 +360,7 @@ for (const [q, days] of seenOn) {
     if (delta !== gap) fail1(q.q + " has a " + delta + "-day gap, expected " + gap);
   }
 }
-const maxDepth = 7 * Math.max(...Object.values(TIERS)) * 10;
+const maxDepth = 7 * Math.max(...Object.values(TIERS).map(t => t.points)) * METRES_PER_POINT;
 if (maxDepth !== 7000) fail1("max depth is " + maxDepth + ", expected 7000");
 const easeMin = Math.min(...easeSums), easeMax = Math.max(...easeSums);
 if (easeMax - easeMin > 6) fail1("day ease spread is " + (easeMax - easeMin) + " (" + easeMin + " to " + easeMax + ")");
