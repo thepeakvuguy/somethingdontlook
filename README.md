@@ -6,7 +6,7 @@ Live at <https://quir.k.vu>.
 
 ## How a dive works
 
-- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 120 (60 plain, 48 place, 12 award) with 4,031 accepted answers spread over the six tiers. A 120-day table sets the order: a plain question returns after 15 days, a place question after 24 and an award question after 12, so the rest of its pool comes first. No day has two questions with the same answer or the same subject, and the easy-answer count per day stays between 96 and 100. Each question takes common plurals for stems of three letters or more, and a "lake / river / mount" head only on its own question. Answers of five letters or more take one typo: one wrong, missing or extra letter, or two adjacent letters swapped. Numbers match whether they are written as digits or words. A typo is refused when it is an accepted form of another question. Answers shorter than five letters take no typo; a two-letter answer is still typed whole. The four plain questions come first, then the two place questions, then the award question.
+- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 120 (60 plain, 48 place, 12 award) with 4,036 accepted answers spread over the six tiers. A 120-day table sets the order: a plain question returns after 15 days, a place question after 24 and an award question after 12, so the rest of its pool comes first. No day has two questions with the same answer or the same subject, and the easy-answer count per day stays between 96 and 100. Each question takes common plurals for stems of three letters or more, and a "lake / river / mount" head only on its own question. Answers of five letters or more take one typo: one wrong, missing or extra letter, or two adjacent letters swapped. Numbers match whether they are written as digits or words. A typo is refused when it is an accepted form of another question. Answers shorter than five letters take no typo; a two-letter answer is still typed whole. The four plain questions come first, then the two place questions, then the award question.
 - One answer per question, typed in under 25 seconds. The clock starts when the field appears.
 - Every answer in the list has a tier: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100.
 - One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.
@@ -54,7 +54,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 115.6 KB raw, 38.7 KB gzip. One visit weighs about 145.4 KB raw, 57.8 KB compressed, before headers.
+- `app.js` is minified: 115.8 KB raw, 38.8 KB gzip. One visit weighs about 145.6 KB raw, 57.9 KB compressed, before headers.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no

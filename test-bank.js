@@ -209,6 +209,33 @@ for (const text of Object.keys(COMMON)) {
   const q = get(text);
   for (const word of COMMON[text]) if (!scores(q, word)) fail1(q.q + " refuses common answer " + word);
 }
+for (const q of ALL) {
+  const easy = Object.keys(q.answers).find(k => q.answers[k] === "grit");
+  if (!easy) fail1(q.q + " has no grit answer");
+  else if (!scores(q, easy)) fail1(q.q + " refuses its own common answer " + easy);
+}
+for (const [text, words] of Object.entries({
+  "Name a bread.": ["whole wheat", "whole wheat bread"],
+  "Name a crisp flavour.": ["worcestershire sauce", "worcestershire", "chili"],
+  "Name a US president.": ["jfk"],
+  "Name a football team.": ["dallas cowboys"],
+  "Name a film that won Best Director.": ["forrest gump", "schindler s list", "braveheart"],
+  "Name a film that won Best Actress.": ["erin brockovich"],
+  "Name a beach.": ["maya bay", "seven mile beach"]
+})) {
+  const q = get(text);
+  for (const word of words) if (!scores(q, word)) fail1(q.q + " refuses common answer " + word);
+}
+for (const [text, words] of Object.entries({
+  "Name a film that won Best Director.": ["chicago", "gladiator"],
+  "Name a film that won Best Actress.": ["gravity"],
+  "Name a capital city in Oceania.": ["koror"],
+  "Name a city in Greece.": ["santorini", "mykonos"],
+  "Name a beach.": ["phi phi", "palawan"]
+})) {
+  const q = get(text);
+  for (const word of words) if (scores(q, word)) fail1(q.q + " accepts wrong answer " + word);
+}
 for (const x of ["grey", "gray", "yogurt", "yoghurt", "doughnut", "donut", "aluminium", "aluminum", "chilli", "chili", "aubergine", "eggplant", "courgette", "zucchini"]) {
   let seen = false;
   for (const q of ALL) if (Object.prototype.hasOwnProperty.call(q.answers, x)) seen = true;
@@ -262,7 +289,11 @@ const NUMBER_CASES = [
   ["Name a film that won Best Visual Effects.", "spider man 2", "spider man two"],
   ["Name a film that won Best Visual Effects.", "terminator 2", "terminator two"],
   ["Name a film that won Best Visual Effects.", "dune part 2", "dune part two"],
-  ["Name a film with an Oscar-winning song.", "8 mile", "eight mile"]
+  ["Name a film with an Oscar-winning song.", "8 mile", "eight mile"],
+  ["Name a video game.", "the witcher 3", "the witcher three"],
+  ["Name a video game.", "red dead redemption 2", "red dead redemption two"],
+  ["Name a book.", "1984", "nineteen eighty four"],
+  ["Name a film that won Best Cinematography.", "1917", "nineteen seventeen"]
 ];
 for (const [text, digit, word] of NUMBER_CASES) {
   const q = get(text);
@@ -482,7 +513,7 @@ for (const q of ALL) {
   }
 }
 
-/* ---------- 4. the 24-day table ---------- */
+/* ---------- 4. the 120-day table ---------- */
 
 const conflicts = (x, y) => {
   for (const k of Object.keys(x.answers)) if (tierFor(y, k)) return k;
