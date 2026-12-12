@@ -21,7 +21,7 @@ Live at <https://quir.k.vu>.
 - `app.js` — one minified ES5 bundle: cave art, the question data and the game flow, in that order. This is the only script the page loads.
 - `fonts/ps2p.woff2` — Press Start 2P, cut down to the characters the UI uses (2.4 KB).
 - `fonts/pixelify.woff2` — Pixelify Sans variable font, 400 to 700, cut to the UI characters (6.2 KB).
-- `sw.js` — cache worker for repeat visits. It registers after the first finished dive, never during one.
+- `sw.js` — cache worker for repeat visits. It registers after the first finished dive, never during one. A page checks for a newer worker when it opens and when it returns to the front. It reloads once on the start or end screen, never in a dive; if an update arrives mid-dive, the end card says it will load on the next open.
 - `src-readable.js` — the readable source: compact bank rows, matcher, rotation table, cave art and game flow. The bank expands at boot.
 - `test-bank.js` — the fast bank and rotation check. Run it before any change.
 
@@ -39,7 +39,7 @@ Then raise the version in `index.html` (script) and in `sw.js` (cache name and a
 
 ## Test
 
-`node test-bank.js` takes about 25 s. It runs all 120 questions through the matcher, checks that common forms, both spellings, plurals, a leading "the", digit and word numbers and one-letter typos score, and that blanks, two-edit answers, cross-question words and forms, near misses, wrong countries and hint words do not. It also checks the 120-day rotation: no shared answer or subject in a day, a fixed gap per pool, and a balanced easy-answer count. `node test-bank.js --days 30` prints a month of sets.
+`node test-bank.js` takes about 30 s. It runs all 120 questions through the matcher, checks that common forms, both spellings, plurals, a leading "the", digit and word numbers and one-letter typos score, and that blanks, two-edit answers, cross-question words and forms, near misses, wrong countries and hint words do not. It also checks the 120-day rotation: no shared answer or subject in a day, a fixed gap per pool, and a balanced easy-answer count. `node test-bank.js --days 30` prints a month of sets.
 
 ## Performance
 
@@ -54,7 +54,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 80.0 KB raw, 34.0 KB gzip. One visit weighs about 104.0 KB raw, 47.5 KB compressed and 48.7 KB on the wire.
+- `app.js` is minified: 81.2 KB raw, 34.4 KB gzip. One visit weighs about 105.2 KB raw, 47.9 KB compressed and 49.1 KB on the wire.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
