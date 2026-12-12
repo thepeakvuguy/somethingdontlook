@@ -57,7 +57,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - Fonts are self-hosted, subset and preloaded. No request to Google.
 - CSS is inline. The document needs no stylesheet round trip.
 - One deferred shell script at first paint, one background bank request after it, one origin.
-- The cave is baked once per size into six offscreen tiles of 1,150 art px (6,900 px tall in all), so old-iOS canvas limits are never hit. A 320 px screen bakes 152 px wide (about 6.3 MB for the six tiles), a 1312 px screen 324 px wide (about 13.4 MB). Each frame copies one viewport slice from the tile in view, and CSS scales the visible canvas by a whole number. The scene is continuous and cheap.
+- The cave is baked once per size into six offscreen tiles of 1,150 art px (6,900 px tall in all), so old-iOS canvas limits are never hit. A 320 px screen bakes 305 px wide (about 8.4 MB for the six tiles), a 1312 px screen 437 px wide (about 12.1 MB). Each frame copies one viewport slice from the tile in view, and CSS scales the visible canvas by a whole number. The scene is continuous and cheap.
 - The vignette, the rock, the daylight and the warm glows are baked once per size. No gradients are made per frame.
 - Cave props (portal, ladders, timber brackets, moss, fungi, crystals, lava falls, rift walls) are painted into the two layers once per size. The loop only moves the depth slice, the lamp, motes, drips and glints.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.

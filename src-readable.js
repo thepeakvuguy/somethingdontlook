@@ -1154,7 +1154,11 @@ window.Art = (function () {
     for (var ci2 = 0; ci2 < items.length; ci2 += 1) {
       var ci3 = items[ci2];
       if (ci3.type === "crystal" && !(ci3.y + 30 < y0 || ci3.y - 44 > y1)) {
+        var cw = zoneWeight(ci3.y / PX_PER_M, 3);
+        if (cw < 0.02) { continue; }
+        g.globalAlpha = cw;
         drawCrystalCluster(g, w, ci3);
+        g.globalAlpha = 1;
       }
     }
 
@@ -1735,7 +1739,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=72";
+  var BANK_URL = "./bank.js?v=73";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
@@ -1826,6 +1830,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   var lastOn = -1;
   var lastHot = null;
   var countTimer = 0;
+  var nextReadyAt = 0;
   var updateReady = false;
   var updateReloading = false;
   var updateChecking = false;
@@ -2558,6 +2563,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
 
     $("depth-now").textContent = metres(depthOf(run.points));
     if (!hit) { noteZone(depthOf(run.points)); }
+    nextReadyAt = Date.now() + 450;
     $("btn-next").focus();
   }
 
@@ -2591,6 +2597,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     $("depth-now").textContent = metres(depthOf(run.points));
     noteZone(depthOf(run.points));
     if (window.Art) { window.Art.mood("idle"); }
+    nextReadyAt = Date.now() + 450;
     $("btn-next").focus();
   }
 
@@ -2607,6 +2614,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
 
   function next() {
     if (run.phase !== "reveal") { return; }
+    /* a held or repeated Enter must not skip past the reveal */
+    if (Date.now() < nextReadyAt) { return; }
     if (run.index === QUESTIONS.length - 1) {
       finish();
       return;
