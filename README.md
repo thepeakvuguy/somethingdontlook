@@ -13,18 +13,19 @@ Live at <https://quir.k.vu>.
 - Your depth carries over between questions, and the cave changes with it.
 - An answer that is not in the list does not count and does not cost points. The clock keeps running.
 - The dive ends after the seventh question. One dive a day is saved in `localStorage`. If storage is blocked or full, the dive still plays and the end screen says the result is not saved. A saved dive is checked before it is shown. One tab claims the local day while a dive is open; a second tab is told to finish the dive there.
-- After the first load, the cached shell can finish a dive with the network off. A reload offline keeps the saved result and the day lock.
+- After a finished dive, the cached shell and bank can finish another dive with the network off. A reload offline keeps the saved result and the day lock.
 - A manual reload in a dive resumes at the question it interrupted. Finished answers and depth are kept; the interrupted question starts again.
 - The day changes at local midnight, not UTC. A dive already running keeps its seven questions to the end.
 
 ## Files
 
 - `index.html` — all markup, all CSS, the font faces and the preloads. One file, so the first paint needs no extra request.
-- `app.js` — one minified ES5 bundle: cave art, the question data and the game flow, in that order. This is the only script the page loads.
+- `app.js` — the minified shell: cave art and game flow. It is small enough to paint the start screen without the questions.
+- `bank.js` — the minified question bank and 120-day table. It loads in the background after the first paint and sets `window.QUIRK`. Until it arrives, Start shows “Loading the cave…”.
 - `fonts/ps2p.woff2` — Press Start 2P, cut down to the characters the UI uses (2.4 KB).
 - `fonts/pixelify.woff2` — Pixelify Sans variable font, 400 to 700, cut to the UI characters (6.2 KB).
-- `sw.js` — cache worker for repeat visits. It registers at boot so the shell is cached before a dive; a first dive can then finish offline. A page checks for a newer worker when it opens and when it returns to the front. It reloads once on the start or end screen, never in a dive; if an update arrives mid-dive, the end card says it will load on the next open.
-- `src-readable.js` — the readable source: compact bank rows, matcher, rotation table, cave art and game flow. The bank expands at boot.
+- `sw.js` — cache worker for repeat visits. It registers after a dive and caches the shell and bank together; a finished dive can then be repeated offline. A page checks for a newer worker when it opens and when it returns to the front. It reloads once on the start or end screen, never in a dive; if an update arrives mid-dive, the end card says it will load on the next open.
+- `src-readable.js` — the readable source: compact bank rows, matcher, rotation table, cave art and game flow. The bank is split out at build time.
 - `test-bank.js` — the fast bank and rotation check. Run it before any change.
 
 ## Editing app.js
@@ -32,12 +33,15 @@ Live at <https://quir.k.vu>.
 Edit `src-readable.js`, then build and check:
 
 ```
-npx terser src-readable.js -c -m --comments false -o app.js
+node build-split.js
+npx terser tmp/app-src.js -c -m --comments false -o app.js
+npx terser tmp/bank-src.js -c -m --comments false -o bank.js
 node --check app.js
+node --check bank.js
 node test-bank.js
 ```
 
-Then raise the version in `index.html` (script) and in `sw.js` (cache name and asset URLs).
+Then raise the version in `index.html` (script), in `sw.js` (cache name and asset URLs) and in `BANK_URL` in `src-readable.js`; rebuild. The app and bank must always share the version.
 
 ## Test
 
@@ -49,14 +53,14 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 
 - Fonts are self-hosted, subset and preloaded. No request to Google.
 - CSS is inline. The document needs no stylesheet round trip.
-- One deferred script, one request, one origin.
+- One deferred shell script at first paint, one background bank request after it, one origin.
 - The cave draws into one canvas at art resolution (about 207 × 368) and CSS scales it by a whole number. There is no second full-screen copy.
 - The vignette and the five lamp glows are built once per size. No gradients are made per frame.
 - Zone props (vines, webs, crystals, lava) are seeded once per size. The loop only moves them.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 130.9 KB raw, 56.3 KB gzip. One visit weighs about 155.1 KB raw, 69.8 KB compressed and 71.0 KB on the wire.
+- `app.js` is 35.3 KB raw and 12.3 KB gzip; `bank.js` is 96.4 KB raw and 43.6 KB gzip. Before the start screen is usable the phone needs about 59.6 KB raw or 25.6 KB gzip (index, app and fonts); the bank is requested after the first paint. A full visit weighs about 156.0 KB raw and 69.3 KB compressed.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
@@ -72,8 +76,9 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
   the canvas element never gets a CSS transform (Safari drops `image-rendering: pixelated`
   under a transform), the shake moves the drawing inside the canvas, and the context asks for
   `alpha: false` so the layer is opaque.
-- The start button is disabled in the HTML and enabled when the script boots. On a slow
-  first visit it cannot look ready while it does nothing.
+- The start button is disabled in the HTML and enabled when the shell boots. The bank can
+  still be arriving; Start then shows “Loading the cave…” and opens the first question as
+  soon as the bank lands.
 - Safari 15 has no `overscroll-behavior`. A passive touch guard stops the downward drag at
   the top of the page, which is the gesture that triggers pull-to-refresh.
 - The answer field is 20px (iOS does not zoom on focus) and turns off autocapitalise,
