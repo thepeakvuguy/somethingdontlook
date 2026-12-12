@@ -875,7 +875,7 @@ window.Art = (function () {
 }
 /* QUIRK question bank. Three pools: plain (a), place (b), award (c).
    Every question accepts answers in all six tiers, so it can score at any depth. */
-window.QUIRK = /* Compact bank: one row [question, hint, grit|shale|quartz|silver|gold|quirk].
+/* Compact bank: one row [question, hint, grit|shale|quartz|silver|gold|quirk].
    makeBank expands it into the question objects the game uses. */
 function makeBank(rows) {
   var names = ["grit", "shale", "quartz", "silver", "gold", "quirk"];
