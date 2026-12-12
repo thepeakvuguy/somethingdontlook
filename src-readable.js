@@ -2292,6 +2292,8 @@ window.QUIRK = {
         "ball": "grit",
         "doll": "grit",
         "lego": "grit",
+        "car": "grit",
+        "train": "grit",
         "teddy bear": "grit",
         "puzzle": "grit",
         "kite": "grit",
@@ -3151,6 +3153,7 @@ window.QUIRK = {
       { q: "Name an island.", hint: "Any island, large or small.", answers: {
         "sicily": "grit",
         "hawaii": "grit",
+        "iceland": "grit",
         "bali": "grit",
         "crete": "grit",
         "malta": "grit",
@@ -3776,20 +3779,36 @@ var ROTATION = [
     return id;
   }
 
+  /* A two-letter key is only itself: "go" scores, "gos" and "goes" do not.
+     Stems of three letters or more can take a plural or a head word. */
+  function stem(question, word) {
+    return word.length >= 3 ? lookup(question, word) : null;
+  }
+
+  /* "Mount Everest" only belongs on the mountain question. A head word from
+     another place question must not make a wrong answer score. */
+  function headsFor(question) {
+    var text = question.q;
+    if (text.indexOf("Name a lake") === 0) { return ["lake ", "loch "]; }
+    if (text.indexOf("Name a river") === 0) { return ["river "]; }
+    if (text.indexOf("Name a mountain") === 0) { return ["mount ", "mt "]; }
+    return [];
+  }
+
   function tierFor(question, raw) {
     var key = norm(raw);
     if (!key) { return null; }
     var id = lookup(question, key);
-    if (!id && key.slice(-3) === "ies") { id = lookup(question, key.slice(0, -3) + "y"); }
-    if (!id && /(ches|shes|sses|xes|zes|oes)$/.test(key)) { id = lookup(question, key.slice(0, -2)); }
+    if (!id && key.slice(-3) === "ies") { id = stem(question, key.slice(0, -3) + "y"); }
+    if (!id && /(ches|shes|sses|xes|zes|oes)$/.test(key)) { id = stem(question, key.slice(0, -2)); }
     if (!id && key.slice(-3) === "ves") {
-      id = lookup(question, key.slice(0, -3) + "f");
-      if (!id) { id = lookup(question, key.slice(0, -3) + "fe"); }
+      id = stem(question, key.slice(0, -3) + "f");
+      if (!id) { id = stem(question, key.slice(0, -3) + "fe"); }
     }
-    if (!id && key.slice(-1) === "s") { id = lookup(question, key.slice(0, -1)); }
+    if (!id && key.slice(-1) === "s") { id = stem(question, key.slice(0, -1)); }
     if (!id) {
       var bare = key.slice(0, 4) === "the " ? key.slice(4) : key;
-      var heads = ["lake ", "river ", "mount ", "mt ", "loch "];
+      var heads = headsFor(question);
       for (var i = 0; i < heads.length; i += 1) {
         if (bare.slice(0, heads[i].length) === heads[i]) {
           id = lookup(question, bare.slice(heads[i].length));

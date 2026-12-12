@@ -6,7 +6,7 @@ Live at <https://quir.k.vu>.
 
 ## How a dive works
 
-- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 62 (32 plain, 24 place, 6 award) with 2,620 accepted answers spread evenly over the six tiers. A 24-day table sets the order: a plain question returns after 8 days, a place question after 12 and an award question after 6, so the rest of its pool comes first. No day has two questions with the same answer or the same subject, and the easy-answer count per day stays between 96 and 99. Each question takes common plurals and "lake / river / mount" forms. The four plain questions come first, then the two place questions, then the award question.
+- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 62 (32 plain, 24 place, 6 award) with 2,623 accepted answers spread evenly over the six tiers. A 24-day table sets the order: a plain question returns after 8 days, a place question after 12 and an award question after 6, so the rest of its pool comes first. No day has two questions with the same answer or the same subject, and the easy-answer count per day stays between 96 and 100. Each question takes common plurals for stems of three letters or more, and a "lake / river / mount" head only on its own question. A two-letter answer must be typed whole. The four plain questions come first, then the two place questions, then the award question.
 - One answer per question, typed in under 25 seconds. The clock starts when the field appears.
 - Every answer in the list has a tier: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100.
 - One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.

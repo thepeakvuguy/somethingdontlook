@@ -53,7 +53,7 @@ const DIVE_EPOCH = Math.floor(Date.UTC(2026, 0, 1) / 86400000);
 const rotMatch = src.match(/var ROTATION\s*=\s*\[/);
 const ROTATION = rotMatch ? eval(arrayAt(rotMatch.index + rotMatch[0].indexOf("["))) : null;
 if (!ROTATION) { console.error("FAIL: no ROTATION table"); process.exit(1); }
-eval([grab("norm"), grab("lookup"), grab("tierFor"), grab("mod"), grab("dayKey"), grab("dayNumber"), grab("buildQuestions")].join("\n"));
+eval([grab("norm"), grab("lookup"), grab("stem"), grab("headsFor"), grab("tierFor"), grab("mod"), grab("dayKey"), grab("dayNumber"), grab("buildQuestions")].join("\n"));
 
 const A = DATA.pools.a, B = DATA.pools.b, C = DATA.pools.c;
 const POOL = new Map();
@@ -143,7 +143,7 @@ const COMMON = {
   "Name a superhero.": ["superman", "batman", "spider man", "wonder woman"],
   "Name a kind of music.": ["rock", "pop", "jazz", "rap", "r&b"],
   "Name a breakfast food.": ["toast", "eggs", "cereal", "yogurt", "yoghurt", "donut", "doughnut"],
-  "Name a toy.": ["ball", "doll", "lego", "teddy bear"],
+  "Name a toy.": ["ball", "doll", "lego", "teddy bear", "car", "train"],
   "Name a kind of weather.": ["rain", "snow", "sun", "sunny"],
   "Name a country in Africa.": ["egypt", "nigeria", "kenya", "south africa"],
   "Name a European capital city.": ["paris", "london", "berlin"],
@@ -163,7 +163,7 @@ const COMMON = {
   "Name a city in Japan.": ["tokyo", "kyoto", "osaka"],
   "Name a river.": ["nile", "amazon", "thames", "river nile"],
   "Name a mountain.": ["everest", "mount everest", "kilimanjaro", "matterhorn"],
-  "Name an island.": ["sicily", "bali", "hawaii", "madagascar"],
+  "Name an island.": ["sicily", "bali", "hawaii", "madagascar", "iceland"],
   "Name a sea or ocean.": ["atlantic", "pacific", "mediterranean", "north sea"],
   "Name a desert.": ["sahara", "gobi", "kalahari"],
   "Name a city in the United States.": ["new york", "chicago", "los angeles", "new york city"],
@@ -220,10 +220,10 @@ for (const [text, from, to] of [
 const STOP = new Set(["name", "answers", "answer", "something", "people", "person", "thing", "things", "which", "their", "there", "these", "those", "other", "where", "when", "what", "with", "from", "that", "this", "have", "your", "about", "into", "like", "just", "also", "only", "will", "would", "could", "should", "than", "then", "them", "they", "most", "many", "much", "some", "any", "all", "one", "two", "you", "the", "and", "for", "not", "but", "can", "its", "it's", "know", "play", "played", "kind", "type", "word", "words"]);
 for (const q of ALL) {
   const wrong = ["", "   ", "the", "zzzz"];
-  if (!scores(q, "blue")) wrong.push("blue");
-  if (!scores(q, "couch")) wrong.push("couch");
-  if (!scores(q, "paris")) wrong.push("paris");
   const text = q.q;
+  if (!/^Name a colour/.test(text)) wrong.push("blue");
+  if (!/^Name a piece of furniture/.test(text)) wrong.push("couch");
+  if (!/France|European capital/.test(text)) wrong.push("paris");
   if (/^Name a colour/.test(text)) wrong.push("cabbage");
   if (/^Name a piece of furniture/.test(text)) wrong.push("banana");
   if (/^Name a country in/.test(text)) { wrong.push("paris"); if (!/Africa/.test(text)) wrong.push("kenya"); }
@@ -235,9 +235,10 @@ for (const q of ALL) {
   if (/^Name a city in France/.test(text)) wrong.push("berlin", "france");
   if (/^Name a city in (Spain|Germany|Japan|the United States|the United Kingdom)/.test(text)) wrong.push("paris", "france");
   if (/US state/.test(text)) wrong.push("paris", "london");
-  if (/^Name a river/.test(text)) wrong.push("paris", "everest");
-  if (/^Name a mountain/.test(text)) wrong.push("paris", "nile");
+  if (/^Name a river/.test(text)) wrong.push("paris", "everest", "mount nile", "lake nile");
+  if (/^Name a mountain/.test(text)) wrong.push("paris", "nile", "lake everest");
   if (/^Name (an island|a sea or ocean|a desert|a lake)/.test(text)) wrong.push("paris", "france");
+  if (/^Name a lake/.test(text)) wrong.push("river victoria");
   if (/^Name a film/.test(text)) wrong.push("jaws");
   const hintWord = (q.hint.toLowerCase().match(/[a-z]{4,}/g) || []).find(w => !STOP.has(w) && norm(w) !== "");
   if (hintWord) wrong.push(hintWord);
@@ -251,8 +252,9 @@ for (const q of ALL) {
     if (scores(q, w) && !(w === hintWord)) fail1(q.q + " accepts wrong answer: " + w);
     if (w === hintWord && scores(q, w)) fail1(q.q + " accepts a word from its hint: " + w);
   }
-  for (const key of keys) if (key.length <= 3) {
-    if (scores(q, key + "x") || scores(q, "x" + key)) fail1(q.q + " accepts an extension of short answer " + key);
+  for (const key of keys) {
+    if (key.length <= 3 && (scores(q, key + "x") || scores(q, "x" + key))) fail1(q.q + " accepts an extension of short answer " + key);
+    if (key.length <= 2 && scores(q, key + "s")) fail1(q.q + " accepts a made-up plural of short answer " + key);
   }
 }
 
@@ -264,6 +266,7 @@ const conflicts = (x, y) => {
   return null;
 };
 if (!Array.isArray(ROTATION) || ROTATION.length !== 24) fail1("the table must have 24 days");
+else if (new Set(ROTATION.map(row => row.join(","))).size !== 24) fail1("the table repeats a day inside 24");
 else {
   const ca = new Array(32).fill(0), cb = new Array(24).fill(0), cc = new Array(6).fill(0);
   ROTATION.forEach((row, d) => {
@@ -331,7 +334,10 @@ for (const [q, days] of seenOn) {
   const pool = POOL.get(q);
   const gap = pool === "a" ? 8 : pool === "b" ? 12 : 6;
   if (!days.length) { fail1(q.q + " never appears in 60 days"); continue; }
-  for (let i = 1; i < days.length; i += 1) if (days[i] - days[i - 1] > gap) fail1(q.q + " waits " + (days[i] - days[i - 1]) + " days");
+  for (let i = 1; i < days.length; i += 1) {
+    const delta = days[i] - days[i - 1];
+    if (delta !== gap) fail1(q.q + " has a " + delta + "-day gap, expected " + gap);
+  }
 }
 const maxDepth = 7 * Math.max(...Object.values(TIERS)) * 10;
 if (maxDepth !== 7000) fail1("max depth is " + maxDepth + ", expected 7000");
