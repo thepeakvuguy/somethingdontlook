@@ -48,8 +48,15 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 29.9 KB raw, 10.6 KB gzip.
+- `app.js` is minified: 31.0 KB raw, 11.0 KB gzip.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
+- The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
+  fewer particles and no shake. A second slow window drops another level: one mote in three, no
+  drips, no shake, and the palette crossfade is skipped. A phone that keeps 60 fps stays at
+  level 0, and the look does not change.
+- If `app.js` does not load, a plain message replaces the start button after 7 s. If the cave
+  canvas cannot start, the game still plays and the start screen says so. A font failure adds
+  a short note.
 
 ## iPhone / Safari details
 
