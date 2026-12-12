@@ -1992,14 +1992,20 @@ window.Art = (function () {
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
 
-    if (top < 0) {
-      g.fillStyle = "#050302";
-      g.fillRect(0, 0, W, Math.min(H, -top));
-    }
-
     drawFarWall(scroll);
     drawNearWall(0, scroll);
     drawNearWall(1, scroll);
+
+    /* above the world there is no rock: the face fades into the dark */
+    if (top < 0) {
+      var capH = Math.min(H, -top + 70);
+      var cap = g.createLinearGradient(0, 0, 0, capH);
+      cap.addColorStop(0, "#050302");
+      cap.addColorStop(0.72, "#050302");
+      cap.addColorStop(1, "rgba(5,3,2,0)");
+      g.fillStyle = cap;
+      g.fillRect(0, 0, W, capH);
+    }
 
     g.save();
     g.translate(0, -scroll);
@@ -2049,7 +2055,14 @@ window.Art = (function () {
       g.globalAlpha = 1;
     }
 
-    if (top < 180) { drawPortal(g, W); }
+    if (top < 180) {
+      var portalA = clamp(1 - (s.shown - 80) / 140, 0, 1);
+      if (portalA > 0.01) {
+        g.globalAlpha = portalA;
+        drawPortal(g, W);
+        g.globalAlpha = 1;
+      }
+    }
     if (bottom > 5050) {
       drawRiver(g, W, Math.max(5050, top), Math.min(WORLD_H, bottom));
     }
@@ -2475,7 +2488,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=82";
+  var BANK_URL = "./bank.js?v=83";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
