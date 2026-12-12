@@ -1729,68 +1729,85 @@ window.Art = (function () {
     var walls = wallAt(y);
     var left = walls.l + 2;
     var right = w - walls.r - 2;
-    if (right - left < 40) { return; }
+    if (right - left < 50) { return; }
     var tone = rockAt(depth);
-    var top = y + 34;
-    var bot = y + 112;
-    var i, k;
+    var cx = (left + right) >> 1;
+    var top = y + 30;
+    var sw = Math.min(76, right - left - 18);
+    var bot = top + 150;
+    var i, k, x;
 
-    /* a stone ledge above the water */
+    /* the ledge above the flooded working */
     g.fillStyle = rgb(scale(tone, 0.55));
-    g.fillRect(left, top - 18, right - left, 18);
+    g.fillRect(left, top - 20, right - left, 20);
     g.fillStyle = rgb(lit(tone, 0.42));
-    g.fillRect(left, top - 18, right - left, 2);
+    g.fillRect(left, top - 20, right - left, 2);
     g.fillStyle = "rgba(0,0,0,0.5)";
     g.fillRect(left, top - 2, right - left, 2);
 
-    /* deep water */
-    for (k = top; k < bot; k += 1) {
-      var t = (k - top) / (bot - top);
-      g.fillStyle = "rgb(" + Math.round(8 + t * 4) + "," + Math.round(22 + t * 8) + "," + Math.round(30 + t * 10) + ")";
-      g.fillRect(left + 1, k, right - left - 2, 1);
+    /* dark rock either side of the vertical shaft */
+    g.fillStyle = rgb(scale(tone, 0.34));
+    g.fillRect(left, top, right - left, 154);
+    g.fillStyle = rgb(scale(tone, 0.46));
+    g.fillRect(left, top, right - left, 3);
+
+    /* the shaft mouth, with a lit rim */
+    g.fillStyle = "rgba(3,9,13,0.9)";
+    g.fillRect(cx - (sw >> 1) - 3, top, sw + 6, 154);
+    g.fillStyle = rgb(lit(tone, 0.5));
+    g.fillRect(cx - (sw >> 1) - 4, top - 2, sw + 8, 2);
+    g.fillStyle = "rgba(0,0,0,0.6)";
+    g.fillRect(cx - (sw >> 1) - 4, top + 2, 2, 148);
+
+    /* water fills the shaft: a bright surface, then depth */
+    for (k = 0; k < 138; k += 1) {
+      var t = k / 138;
+      g.fillStyle = "rgb(" + Math.round(22 + t * 10) + "," + Math.round(68 + t * 24) + "," + Math.round(82 + t * 26) + ")";
+      g.fillRect(cx - (sw >> 1) + 1, top + 8 + k, sw - 2, 1);
     }
-    /* surface and ripples */
-    g.fillStyle = "rgba(160,225,235,0.6)";
-    g.fillRect(left + 2, top, right - left - 4, 1);
-    g.fillStyle = "rgba(200,240,245,0.35)";
-    g.fillRect(left + 4, top + 1, right - left - 10, 1);
-    for (i = 0; i < 8; i += 1) {
-      var rx = left + 6 + Math.floor(hash(seed + i * 3.1) * Math.max(1, right - left - 20));
-      var rw = 8 + Math.floor(hash(seed + i * 5.7) * 18);
-      g.fillStyle = "rgba(150,215,230,0.22)";
-      g.fillRect(rx, top + 8 + (i % 5) * 12, rw, 1);
+    g.fillStyle = "rgba(170,232,240,0.65)";
+    g.fillRect(cx - (sw >> 1) + 2, top + 8, sw - 4, 1);
+    g.fillStyle = "rgba(210,245,250,0.4)";
+    g.fillRect(cx - (sw >> 1) + 4, top + 9, sw - 10, 1);
+    for (i = 0; i < 9; i += 1) {
+      var ry = top + 18 + i * 14;
+      var rx = cx - (sw >> 1) + 4 + Math.floor(hash(seed + i * 3.3) * Math.max(1, sw - 18));
+      g.fillStyle = "rgba(150,220,235,0.2)";
+      g.fillRect(rx, ry, 8 + Math.floor(hash(seed + i * 5.1) * 12), 1);
     }
-    /* the zone's glow, reflected */
+    /* the zone glow on the water */
     var z = zoneFor(depth);
     g.fillStyle = "rgba(" + z.glow[0] + "," + z.glow[1] + "," + z.glow[2] + ",0.1)";
-    g.fillRect(left + 3, top + 2, right - left - 6, 18);
+    g.fillRect(cx - (sw >> 1) + 2, top + 10, sw - 4, 40);
+    g.fillStyle = "rgba(120,200,220,0.07)";
+    g.fillRect(cx - (sw >> 1) + 1, top + 30, sw - 2, 100);
 
-    /* a broken ladder going under the surface */
-    var lx = left + 12;
-    for (k = 0; k < 56; k += 1) {
-      var sway = Math.round(Math.sin(k * 0.16) * 1.5);
-      var under = y + 8 + k > top;
-      g.fillStyle = under ? "#2a2a32" : "#7d5830";
-      g.fillRect(lx + sway, y + 8 + k, 3, 1);
-      g.fillRect(lx + 14 + sway, y + 8 + k, 3, 1);
-      if (k % 9 === 0) {
-        g.fillStyle = under ? "#3a4a52" : "#a57c47";
-        g.fillRect(lx + sway, y + 8 + k, 17, 2);
+    /* a ladder going down into the water */
+    var lx = cx - 18;
+    for (k = 0; k < 120; k += 1) {
+      g.fillStyle = k < 2 ? "#8a6134" : "#3a525c";
+      g.fillRect(lx, top + 10 + k, 3, 1);
+      g.fillRect(lx + 24, top + 10 + k, 3, 1);
+      if (k % 10 === 0) {
+        g.fillStyle = "#54727c";
+        g.fillRect(lx, top + 10 + k, 27, 2);
       }
     }
+    /* a half-sunk wheel at the surface */
+    ring(g, cx + 26, top + 12, 8, "#2a2a32", "#6a6a78");
+    g.fillStyle = "rgba(10,30,38,0.8)";
+    g.fillRect(cx + 18, top + 12, 18, 7);
 
-    /* a half-sunk wheel on the right */
-    ring(g, right - 28, top + 12, 9, "#2a2a32", "#6a6a78");
-    g.fillStyle = "rgba(8,20,28,0.9)";
-    g.fillRect(right - 40, top + 12, 24, 9);
-    g.fillStyle = "rgba(160,225,235,0.35)";
-    g.fillRect(right - 38, top + 12, 20, 1);
-
-    /* wet lip and moss */
+    /* wet lip, moss and a drip */
     g.fillStyle = "rgba(120,160,80,0.45)";
     g.fillRect(left + 4, top - 4, 16, 2);
     g.fillRect(right - 22, top - 4, 16, 2);
-    glowSpot(g, w * 0.5, top + 6, 60, "rgba(120,200,220,0.1)");
+    for (i = 0; i < 4; i += 1) {
+      var dx = left + 10 + Math.floor(hash(seed + i * 4.3) * Math.max(1, right - left - 20));
+      g.fillStyle = "rgba(160,220,230,0.35)";
+      g.fillRect(dx, top - 12, 1, 8);
+    }
+    glowSpot(g, cx, top + 20, 66, "rgba(120,200,220,0.1)");
   }
 
   function drawLandmark(g, w, item) {
@@ -1891,29 +1908,60 @@ window.Art = (function () {
       drawMoss(g, left + 4, y - 6, 22, item.seed + 4.4);
       glowSpot(g, w * 0.5, y, 60, "rgba(120,170,90,0.08)");
     } else if (item.kind === "scaffold") {
-      var sx = Math.round((left + right) * 0.5) - 34;
+      var sx = Math.round((left + right) * 0.5) - 40;
+      /* three levels, each leaning further over, then a fallen frame */
       for (k = 0; k < 3; k += 1) {
-        var oy = y - 60 + k * 52;
-        var ox = sx + (k % 2 ? 6 : 0);
-        wood(g, ox, oy, 9, 38, true);
-        wood(g, ox + 54, oy - 6 + k * 3, 9, 36, true);
-        wood(g, ox, oy, 63, 7, false);
-        wood(g, ox + 6, oy + 10, 47, 4, false);
-        g.fillStyle = "rgba(0,0,0,0.4)";
-        g.fillRect(ox + 2, oy + 7, 60, 3);
-        for (i = 0; i < 6; i += 1) {
-          g.fillStyle = i === 0 ? "#a57c47" : "#5a3c1e";
-          g.fillRect(ox + 4 + i, oy + 7 + i, 1, 1);
+        var oy = y - 70 + k * 50;
+        var lean = k * 9;
+        var ox = sx + lean;
+        /* leaning posts, stepped pixel art */
+        for (i = 0; i < 40; i += 1) {
+          var pp = Math.round(i * 0.18);
+          g.fillStyle = i < 2 ? "#a57c47" : "#5a3c1e";
+          g.fillRect(ox + pp, oy + i, 5, 1);
+          g.fillStyle = "#2a1608";
+          g.fillRect(ox + pp + 4, oy + i, 1, 1);
+        }
+        for (i = 0; i < 38; i += 1) {
+          var pp2 = Math.round(i * 0.12);
+          g.fillStyle = i < 2 ? "#a57c47" : "#6a4a26";
+          g.fillRect(ox + 72 - pp2, oy + i + 4, 5, 1);
+        }
+        /* a sagging platform */
+        for (i = 0; i < 66; i += 1) {
+          var sag = Math.round(Math.sin(i / 66 * Math.PI) * 5);
+          g.fillStyle = i < 2 ? "#c49a5c" : "#7d5830";
+          g.fillRect(ox + 4 + i, oy + 26 + sag, 1, 3);
+          g.fillStyle = "rgba(0,0,0,0.5)";
+          g.fillRect(ox + 4 + i, oy + 29 + sag, 1, 1);
+        }
+        /* a diagonal brace, half torn away */
+        for (i = 0; i < 34; i += 1) {
+          if (k === 1 && i > 18 && i < 24) { continue; }
+          g.fillStyle = i < 2 ? "#a57c47" : "#6a4a26";
+          g.fillRect(ox + 8 + i, oy + 8 + Math.round(i * 0.55), 2, 2);
+        }
+        /* loose planks hanging from the platform */
+        for (i = 0; i < 3; i += 1) {
+          var hx = ox + 12 + i * 18;
+          for (var m = 0; m < 14; m += 1) {
+            g.fillStyle = m < 2 ? "#a57c47" : "#5a3c1e";
+            g.fillRect(hx + Math.round(m * 0.4), oy + 30 + m, 6, 1);
+          }
         }
       }
-      g.fillStyle = "#7d5830";
-      g.fillRect(sx + 18, y + 44, 30, 4);
-      g.fillStyle = "#c49a5c";
-      g.fillRect(sx + 18, y + 44, 30, 1);
-      glowSpot(g, sx + 30, y - 20, 40, "rgba(255,180,80,0.16)");
-      drawLantern(g, sx + 26, y - 34, false);
+      /* the bottom frame has fallen across the floor */
+      for (i = 0; i < 80; i += 1) {
+        g.fillStyle = i < 2 ? "#a57c47" : "#4a3018";
+        g.fillRect(sx - 12 + i, y + 92 + Math.round(i * 0.18), 4, 3);
+        g.fillStyle = "rgba(0,0,0,0.45)";
+        g.fillRect(sx - 12 + i, y + 95 + Math.round(i * 0.18), 4, 1);
+      }
+      /* the lantern still hangs, crooked */
+      glowSpot(g, sx + 40, y - 24, 44, "rgba(255,180,80,0.16)");
       g.fillStyle = "#3a2a18";
-      g.fillRect(sx + 27, y - 40, 1, 6);
+      g.fillRect(sx + 38, y - 44, 2, 10);
+      drawLantern(g, sx + 35, y - 34, false);
     }
   }
 
@@ -1993,7 +2041,7 @@ window.Art = (function () {
     }
     /* fixed landmarks: one of each, at a set depth */
     for (i = 0; i < LANDMARKS.length; i += 1) {
-      items.push({ type: "landmark", y: LANDMARKS[i].at * PX_PER_M, kind: LANDMARKS[i].kind, seed: 40 + i * 13.7 });
+      items.push({ type: "landmark", y: LANDMARKS[i].at * PX_PER_M + 60, kind: LANDMARKS[i].kind, seed: 40 + i * 13.7 });
     }
     /* fixed chambers, same places on every device */
     for (i = 0; i < CHAMBERS.length; i += 1) {
@@ -2566,7 +2614,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=79";
+  var BANK_URL = "./bank.js?v=81";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;

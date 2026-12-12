@@ -61,18 +61,17 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The cave is baked once per size into six offscreen tiles of 1,150 art px (6,900 px tall in all), so old-iOS canvas limits are never hit. A 320 px screen bakes 305 px wide (about 8.4 MB for the six tiles), a 1312 px screen 437 px wide (about 12.1 MB). Each frame copies one viewport slice from the tile in view, and CSS scales the visible canvas by a whole number. The scene is continuous and cheap.
 - The camera puts your own depth just below the question card. It reads the card's height at the start of each question and slides that lead smoothly, so landmarks are in view when you pass them on a phone and on a desktop.
 - The vignette, the rock, the daylight and the warm glows are baked once per size. No gradients are made per frame.
-- Cave props (portal, ladders, timber brackets, moss, fungi, crystals, lava falls, rift walls) are painted into the two layers once per size. The loop only moves the depth slice, the lamp, motes, drips and glints.
+- Cave props (portal, ladders, timber, landmarks, chambers, moss, fungi, crystals, lava falls, rift walls) are painted into the baked tiles once per size. The loop only moves the depth slice, the swinging ropes, the lamp, motes, drips and glints.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the baked scene; only a width change rebakes.
-- `index.html` is 23.6 KB raw and 6.6 KB gzip; the button is ready from the HTML, so the document alone is 6.6 KB on the wire before Start can be tapped. `app.js` is 73.4 KB raw and 25.2 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 40.4 KB gzip; the bank is requested after the first paint. A full visit weighs about 184 KB raw and 84.1 KB compressed (84.1 KB on the wire). The old v73 cave was 19.8 KB gzip of app.js; the landmarks, chambers, passing props, lantern light and new newt add 5.4 KB gzip.
+- `index.html` is 23.6 KB raw and 6.6 KB gzip; the button is ready from the HTML, so the document alone is 6.6 KB on the wire before Start can be tapped. `app.js` is 74.3 KB raw and 25.4 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 40.4 KB gzip; the bank is requested after the first paint. A full visit weighs about 184 KB raw and 84.2 KB compressed (84.2 KB on the wire). The old v73 cave was 19.8 KB gzip of app.js; the landmarks, chambers, passing props, lantern light and new newt add 5.6 KB gzip.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
   drips, no shake. A phone that keeps 60 fps stays at level 0, and the look does not change.
 - The scene is deterministic: no `Math.random` in the rock. The same depth always shows the same
-  place, and the camera height is exactly `depth × 0.5` art pixels. There is no loop and no fade
-  between pictures.
+  place, and the camera height is `depth × 0.75` art pixels, less the lead that puts the player's own depth just below the card. There is no loop and no fade between pictures.
 - If `app.js` does not load, a plain message replaces the start button after 7 s. If the cave
   canvas cannot start, the game still plays and the start screen says so. A font failure adds
   a short note.
