@@ -74,7 +74,7 @@ else {
 const rotMatch = src.match(/var ROTATION\s*=\s*\[/);
 const ROTATION = rotMatch ? eval(arrayAt(rotMatch.index + rotMatch[0].indexOf("["))) : null;
 if (!ROTATION) { console.error("FAIL: no ROTATION table"); process.exit(1); }
-eval([grab("norm"), grab("numberVocab"), grab("parseNumbers"), grab("canonNumbers"), grab("wordsForNumber"), grab("compact"), grab("isLetter"), grab("keyForms"), grab("knownAnswers"), grab("isKnownAnswer"), grab("oneEdit"), grab("typoEntries"), grab("typoFor"), grab("lookup"), grab("stem"), grab("headsFor"), grab("tierFor"), grab("mod"), grab("dayKey"), grab("dayNumber"), grab("buildQuestions")].join("\n"));
+eval([grab("norm"), grab("numberVocab"), grab("parseNumbers"), grab("canonNumbers"), grab("wordsForNumber"), grab("compact"), grab("isLetter"), grab("keyForms"), grab("pluralForms"), grab("knownAnswers"), grab("isKnownAnswer"), grab("oneEdit"), grab("typoEntries"), grab("typoFor"), grab("lookup"), grab("stem"), grab("headsFor"), grab("tierFor"), grab("mod"), grab("dayKey"), grab("dayNumber"), grab("buildQuestions")].join("\n"));
 
 const A = DATA.pools.a, B = DATA.pools.b, C = DATA.pools.c;
 const POOL = new Map();
@@ -317,8 +317,9 @@ ALL.forEach((q, qi) => {
       }
     }
     if (!mut) { fail1(q.q + " could not build a typo for " + key); return; }
+    const hit = tierFor(q, mut);
     if (tierFor(q, mut, true)) fail1(q.q + " typo probe was already ordinary: " + mut);
-    else if (!scores(q, mut)) fail1(q.q + " refuses the one-letter typo " + mut + " for " + key);
+    else if (!hit || hit.id !== q.answers[key]) fail1(q.q + " scores the one-letter typo " + mut + " as " + (hit ? hit.id : "nothing") + ", expected " + q.answers[key]);
     else { typoCount += 1; usedTypes.add(type); }
   });
 });
@@ -415,6 +416,64 @@ ALL.forEach((q, qi) => {
     }
   }
 });
+
+const CROSS_NORMAL = [
+  ["Name a gemstone.", "pears", "Name a fruit."],
+  ["Name a flower.", "pans", "Name a kitchen utensil."],
+  ["Name a tool.", "clams", "Name a sea creature."],
+  ["Name a kind of music.", "clues", "Name a board game."],
+  ["Name a sport.", "arts", "Name a school subject."],
+  ["Name a fruit.", "derries", "Name a city in the United Kingdom."]
+];
+for (const [text, word, otherText] of CROSS_NORMAL) {
+  const q = get(text);
+  const other = get(otherText);
+  if (!tierFor(other, word, true)) fail1(other.q + " does not normally accept the cross form " + word);
+  if (tierFor(q, word)) fail1(q.q + " accepts the cross normal form " + word + " from " + other.q);
+}
+
+/* Every normal form (plural, place head, leading "the" or number form) is
+   also a word from another question. A one-edit typo must not take it. */
+const NORMAL_FORMS = new Set();
+const normalByQ = new Map();
+for (const q of ALL) {
+  const set = new Set();
+  const heads = headsFor(q);
+  for (const key of Object.keys(q.answers)) {
+    const forms = new Set([key, ...keyForms(key), ...pluralForms(key)]);
+    for (const h of heads) forms.add(h + key);
+    for (const f of forms) {
+      const vars = [f];
+      if (f.slice(0, 4) === "the ") vars.push(f.slice(4));
+      else vars.push("the " + f);
+      for (const v of vars) {
+        if (!tierFor(q, v, true)) continue;
+        set.add(v);
+        NORMAL_FORMS.add(v);
+      }
+    }
+  }
+  normalByQ.set(q, set);
+}
+let normalCross = 0;
+const normalList = Array.from(NORMAL_FORMS).map(f => ({ f, c: compact(f) }));
+for (const q of ALL) {
+  const buckets = new Map();
+  for (const key of Object.keys(q.answers)) {
+    const c = compact(key);
+    if (c.length < 5) continue;
+    if (!buckets.has(c.length)) buckets.set(c.length, []);
+    buckets.get(c.length).push(c);
+  }
+  for (const { f, c } of normalList) {
+    if (normalByQ.get(q).has(f)) continue;
+    const near = (buckets.get(c.length - 1) || []).concat(buckets.get(c.length) || [], buckets.get(c.length + 1) || []);
+    if (!near.some(k => oneEdit(k, c))) continue;
+    if (tierFor(q, f, true)) continue;
+    normalCross += 1;
+    if (scores(q, f)) fail1(q.q + " accepts the one-edit cross form " + f);
+  }
+}
 
 /* ---------- 4. the 24-day table ---------- */
 
@@ -519,4 +578,4 @@ if (fail.length) {
   for (const f of fail) console.log(" - " + f);
   process.exit(1);
 }
-console.log("PASS " + ALL.length + " questions, " + answerCount + " answers, " + typoCount + " typos, " + crossCount + " cross words, " + nearCross + " near misses, table 24 days, 60 days clean, ease " + easeMin + "-" + easeMax + ", 7000 m, " + ms + " ms");
+console.log("PASS " + ALL.length + " questions, " + answerCount + " answers, " + typoCount + " typos, " + crossCount + " cross words, " + nearCross + " near misses, " + normalCross + " normal cross forms, table 24 days, 60 days clean, ease " + easeMin + "-" + easeMax + ", 7000 m, " + ms + " ms");

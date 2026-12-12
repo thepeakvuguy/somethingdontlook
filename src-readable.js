@@ -3909,17 +3909,40 @@ var ROTATION = [
     return out;
   }
 
+  function pluralForms(key) {
+    var out = [key + "s"];
+    if (/y$/.test(key)) { out.push(key.slice(0, -1) + "ies"); }
+    if (/(ch|sh|ss|x|z|o)$/.test(key)) { out.push(key + "es"); }
+    if (/f$/.test(key)) { out.push(key.slice(0, -1) + "ves"); }
+    if (/fe$/.test(key)) { out.push(key.slice(0, -2) + "ves"); }
+    return out;
+  }
+
   function knownAnswers() {
     if (knownAnswers.cache) { return knownAnswers.cache; }
     knownAnswers.cache = {};
     if (typeof DATA === "undefined" || !DATA || !DATA.pools) { return knownAnswers.cache; }
+    function addKnown(form) {
+      if (!form) { return; }
+      knownAnswers.cache[form] = true;
+      if (form.slice(0, 4) === "the ") { knownAnswers.cache[form.slice(4)] = true; }
+      else { knownAnswers.cache["the " + form] = true; }
+    }
     var groups = [DATA.pools.a, DATA.pools.b, DATA.pools.c];
     for (var g = 0; g < groups.length; g += 1) {
       for (var q = 0; q < groups[g].length; q += 1) {
-        var keys = Object.keys(groups[g][q].answers);
+        var question = groups[g][q];
+        var keys = Object.keys(question.answers);
+        var heads = headsFor(question);
         for (var k = 0; k < keys.length; k += 1) {
-          var forms = keyForms(keys[k]);
-          for (var f = 0; f < forms.length; f += 1) { knownAnswers.cache[forms[f]] = true; }
+          var key = keys[k];
+          var forms = keyForms(key);
+          for (var f = 0; f < forms.length; f += 1) { addKnown(forms[f]); }
+          if (key.length >= 3) {
+            var plurals = pluralForms(key);
+            for (var p = 0; p < plurals.length; p += 1) { addKnown(plurals[p]); }
+          }
+          for (var h = 0; h < heads.length; h += 1) { addKnown(heads[h] + key); }
         }
       }
     }
