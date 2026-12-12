@@ -1679,7 +1679,9 @@ var ROTATION = [
     countUp(depth);
     var registered = registerWorker();
     if (registered && registered.then) {
-      registered.then(checkForUpdate, function () {});
+      registered.then(checkForUpdate, checkForUpdate);
+    } else {
+      checkForUpdate();
     }
     if (updateReady) { showUpdateNote(); }
   }
