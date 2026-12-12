@@ -7,8 +7,6 @@ window.Art = (function () {
 
   var view = null;
   var viewCtx = null;
-  var buf = null;
-  var bctx = null;
 
   var s = {
     depth: 0,
@@ -332,6 +330,12 @@ window.Art = (function () {
   var crystals = [];
   var drips = [];
   var dripTimer = 0;
+  var vines = [];
+  var webs = [];
+  var wallCrystals = [];
+  var lava = [];
+  var glows = [];
+  var vignette = null;
 
   function seedScene() {
     motes = [];
@@ -348,25 +352,72 @@ window.Art = (function () {
     for (i = 0; i < 6; i++) {
       crystals.push({ x: Math.round(W * 0.08) + Math.floor(rand() * Math.round(W * 0.8)), y: Math.floor(rand() * H), ph: Math.floor(rand() * 4) });
     }
+
+    /* Zone props are seeded once. The draw calls only move them. */
+    var r = seeded(33);
+    vines = [];
+    for (i = 0; i < 10; i++) {
+      vines.push({ x: Math.round(W * 0.1 + r() * W * 0.8), len: 14 + Math.floor(r() * 46), y0: r() * H });
+    }
+
+    r = seeded(51);
+    webs = [];
+    for (i = 0; i < 5; i++) {
+      var side = i % 2 === 0 ? Math.round(W * 0.1) : Math.round(W * 0.82);
+      webs.push({ x: side + Math.floor(r() * Math.round(W * 0.06)), y0: r() * H });
+    }
+
+    r = seeded(63);
+    wallCrystals = [];
+    for (i = 0; i < 6; i++) {
+      wallCrystals.push({ x: i % 2 === 0 ? Math.round(W * 0.06) : Math.round(W * 0.86), y0: r() * H });
+    }
+
+    r = seeded(71);
+    lava = [];
+    for (i = 0; i < 5; i++) {
+      lava.push({ x: Math.round(W * (0.08 + r() * 0.84)), y0: r() * H, len: 10 + Math.floor(r() * 22) });
+    }
+  }
+
+  /* Radial lights and the vignette are built once per size, not per frame. */
+  function buildGlows() {
+    var radius = Math.round(W * 0.24);
+    glows = ZONES.map(function (zone) {
+      var c = canvas(radius * 2, radius * 2);
+      var g = c.getContext("2d");
+      var grad = g.createRadialGradient(radius, radius, 2, radius, radius, radius);
+      grad.addColorStop(0, zone.glow);
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, radius * 2, radius * 2);
+      return c;
+    });
+  }
+
+  function buildVignette() {
+    vignette = viewCtx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.7);
+    vignette.addColorStop(0, "rgba(0,0,0,0)");
+    vignette.addColorStop(1, "rgba(0,0,0,0.6)");
   }
 
   function drawTiled(layer, offset) {
     var h = layer.height;
     var y = -((offset % h) + h) % h;
-    bctx.drawImage(layer, 0, Math.round(y));
-    bctx.drawImage(layer, 0, Math.round(y + h));
+    viewCtx.drawImage(layer, 0, Math.round(y));
+    viewCtx.drawImage(layer, 0, Math.round(y + h));
   }
 
   function drawRope(x, length, now) {
     var sway = Math.floor(now / 420) % 2 === 0 ? 0 : 1;
     for (var y = 0; y < length; y++) {
       var dx = Math.round(Math.sin(y / 24 + sway * 0.6) * 1.4);
-      bctx.fillStyle = y % 4 === 0 ? "#4a3d2a" : "#7a6a4a";
-      bctx.fillRect(x + dx, y, 1, 1);
+      viewCtx.fillStyle = y % 4 === 0 ? "#4a3d2a" : "#7a6a4a";
+      viewCtx.fillRect(x + dx, y, 1, 1);
     }
   }
 
-  function drawLamp(now, glowColour, depth) {
+  function drawLamp(now, index, depth) {
     var ceiling = Math.round(H * 0.2);
     var ropeLength = ceiling + Math.min(Math.round(H * 0.22), Math.round(depth / 100) * 2);
     var lx = Math.round(W * 0.12) + Math.round(Math.sin(now / 900));
@@ -375,16 +426,15 @@ window.Art = (function () {
     var gx = lx + 8;
     var gy = ropeLength + 10;
     var radius = Math.round(W * 0.24);
-    var glow = bctx.createRadialGradient(gx, gy, 2, gx, gy, radius);
-    glow.addColorStop(0, glowColour);
-    glow.addColorStop(1, "rgba(0,0,0,0)");
-    bctx.globalAlpha = 0.22;
-    bctx.fillStyle = glow;
-    bctx.fillRect(gx - radius, gy - radius, radius * 2, radius * 2);
-    bctx.globalAlpha = 1;
+    var glow = glows[index];
+    if (glow) {
+      viewCtx.globalAlpha = 0.22;
+      viewCtx.drawImage(glow, gx - radius, gy - radius);
+      viewCtx.globalAlpha = 1;
+    }
 
     var lamp = frameOf(LAMP, now);
-    bctx.drawImage(lamp, lx, ropeLength, lamp.width * 2, lamp.height * 2);
+    viewCtx.drawImage(lamp, lx, ropeLength, lamp.width * 2, lamp.height * 2);
   }
 
   function drawLadder(offset) {
@@ -392,12 +442,12 @@ window.Art = (function () {
     var x = W - Math.round(W * 0.17);
     var step = 9;
     var start = -((offset % step) + step) % step;
-    bctx.fillStyle = "#3a2c1c";
-    bctx.fillRect(x, 0, 2, H);
-    bctx.fillRect(x + gap, 0, 2, H);
+    viewCtx.fillStyle = "#3a2c1c";
+    viewCtx.fillRect(x, 0, 2, H);
+    viewCtx.fillRect(x + gap, 0, 2, H);
     for (var y = start; y < H; y += step) {
-      bctx.fillStyle = Math.floor((y + offset) / step) % 2 === 0 ? "#4a3a26" : "#33261a";
-      bctx.fillRect(x, Math.round(y), gap + 2, 2);
+      viewCtx.fillStyle = Math.floor((y + offset) / step) % 2 === 0 ? "#4a3a26" : "#33261a";
+      viewCtx.fillRect(x, Math.round(y), gap + 2, 2);
     }
   }
 
@@ -410,73 +460,66 @@ window.Art = (function () {
     var right = Math.round(W * 0.81);
     for (var y = offset; y < H + spacing; y += spacing) {
       var yy = Math.round(y);
-      bctx.fillStyle = "#33230f";
-      bctx.fillRect(left, yy, 4, Math.round(H * 0.22));
-      bctx.fillRect(right - 4, yy, 4, Math.round(H * 0.22));
-      bctx.fillStyle = "#5a3d22";
-      bctx.fillRect(left - 3, yy, 10, 3);
-      bctx.fillRect(right - 7, yy, 10, 3);
-      bctx.fillStyle = "#7a542e";
-      bctx.fillRect(left - 3, yy, 10, 1);
-      bctx.fillRect(right - 7, yy, 10, 1);
+      viewCtx.fillStyle = "#33230f";
+      viewCtx.fillRect(left, yy, 4, Math.round(H * 0.22));
+      viewCtx.fillRect(right - 4, yy, 4, Math.round(H * 0.22));
+      viewCtx.fillStyle = "#5a3d22";
+      viewCtx.fillRect(left - 3, yy, 10, 3);
+      viewCtx.fillRect(right - 7, yy, 10, 3);
+      viewCtx.fillStyle = "#7a542e";
+      viewCtx.fillRect(left - 3, yy, 10, 1);
+      viewCtx.fillRect(right - 7, yy, 10, 1);
     }
   }
 
   function drawVines(now, scroll) {
-    var r = seeded(33);
-    for (var i = 0; i < 10; i++) {
-      var x = Math.round(W * 0.1 + r() * W * 0.8);
-      var len = 14 + Math.floor(r() * 46);
-      var y0 = Math.round(((r() * H - scroll * 0.7) % H + H) % H);
-      for (var y = 0; y < len; y++) {
+    for (var i = 0; i < vines.length; i++) {
+      var v = vines[i];
+      var y0 = Math.round(((v.y0 - scroll * 0.7) % H + H) % H);
+      for (var y = 0; y < v.len; y++) {
         var wob = Math.round(Math.sin((y + now / 620) / 6) * 2);
-        bctx.fillStyle = y % 7 === 0 ? "#8fc463" : "#3f6b2c";
-        bctx.fillRect(x + wob, (y0 + y) % H, 1, 1);
+        viewCtx.fillStyle = y % 7 === 0 ? "#8fc463" : "#3f6b2c";
+        viewCtx.fillRect(v.x + wob, (y0 + y) % H, 1, 1);
       }
     }
-    bctx.fillStyle = "rgba(120,180,140,0.12)";
-    bctx.fillRect(0, H - 14, W, 14);
-    bctx.fillStyle = "rgba(190,240,210,0.18)";
-    bctx.fillRect(0, H - 15, W, 1);
+    viewCtx.fillStyle = "rgba(120,180,140,0.12)";
+    viewCtx.fillRect(0, H - 14, W, 14);
+    viewCtx.fillStyle = "rgba(190,240,210,0.18)";
+    viewCtx.fillRect(0, H - 15, W, 1);
   }
 
   function drawWebs(scroll) {
-    var r = seeded(51);
-    for (var i = 0; i < 5; i++) {
-      var side = i % 2 === 0 ? Math.round(W * 0.1) : Math.round(W * 0.82);
-      var x = side + Math.floor(r() * Math.round(W * 0.06));
-      var y = Math.round(((r() * H - scroll * 0.6) % H + H) % H);
-      bctx.fillStyle = "rgba(160,185,220,0.3)";
+    for (var i = 0; i < webs.length; i++) {
+      var web = webs[i];
+      var y = Math.round(((web.y0 - scroll * 0.6) % H + H) % H);
+      viewCtx.fillStyle = "rgba(160,185,220,0.3)";
       for (var k = 0; k < 8; k++) {
-        bctx.fillRect(x + k * 2, y + k, 1, 1);
-        bctx.fillRect(x + k * 2, y - k, 1, 1);
-        bctx.fillRect(x + k, y + k * 2, 1, 1);
+        viewCtx.fillRect(web.x + k * 2, y + k, 1, 1);
+        viewCtx.fillRect(web.x + k * 2, y - k, 1, 1);
+        viewCtx.fillRect(web.x + k, y + k * 2, 1, 1);
       }
     }
   }
 
   function drawCrystalWall(now, scroll) {
-    var r = seeded(63);
-    for (var i = 0; i < 6; i++) {
-      var x = i % 2 === 0 ? Math.round(W * 0.06) : Math.round(W * 0.86);
-      var y = Math.round(((r() * H - scroll * 0.5) % H + H) % H);
+    for (var i = 0; i < wallCrystals.length; i++) {
+      var c = wallCrystals[i];
+      var y = Math.round(((c.y0 - scroll * 0.5) % H + H) % H);
       var img = CRYSTAL.frames[(Math.floor(now / 200) + i) % 4];
-      bctx.drawImage(img, x, y, img.width * 3, img.height * 3);
+      viewCtx.drawImage(img, c.x, y, img.width * 3, img.height * 3);
     }
   }
 
   function drawLava(now, scroll) {
-    var r = seeded(71);
-    for (var i = 0; i < 5; i++) {
-      var x = Math.round(W * (0.08 + r() * 0.84));
-      var y = Math.round(((r() * H - scroll * 0.5) % H + H) % H);
-      var len = 10 + Math.floor(r() * 22);
-      for (var k = 0; k < len; k++) {
+    for (var i = 0; i < lava.length; i++) {
+      var l = lava[i];
+      var y = Math.round(((l.y0 - scroll * 0.5) % H + H) % H);
+      for (var k = 0; k < l.len; k++) {
         var wob = Math.round(Math.sin((k + now / 900) / 5) * 2);
-        bctx.fillStyle = k % 3 === 0 ? "#ff9a3c" : "#c4441c";
-        bctx.fillRect(x + wob, (y + k) % H, 1, 1);
-        bctx.fillStyle = "rgba(255,154,60,0.12)";
-        bctx.fillRect(x + wob - 1, (y + k) % H, 3, 1);
+        viewCtx.fillStyle = k % 3 === 0 ? "#ff9a3c" : "#c4441c";
+        viewCtx.fillRect(l.x + wob, (y + k) % H, 1, 1);
+        viewCtx.fillStyle = "rgba(255,154,60,0.12)";
+        viewCtx.fillRect(l.x + wob - 1, (y + k) % H, 3, 1);
       }
     }
   }
@@ -500,9 +543,9 @@ window.Art = (function () {
     var x = Math.round(W * 0.06);
     var y = H - 30 - img.height * 2;
 
-    bctx.fillStyle = "rgba(0,0,0,0.45)";
-    bctx.fillRect(x - 4, H - 31, img.width * 2 + 8, 3);
-    bctx.drawImage(img, x, y, img.width * 2, img.height * 2);
+    viewCtx.fillStyle = "rgba(0,0,0,0.45)";
+    viewCtx.fillRect(x - 4, H - 31, img.width * 2 + 8, 3);
+    viewCtx.drawImage(img, x, y, img.width * 2, img.height * 2);
   }
 
   /* ---------------- paint ---------------- */
@@ -510,7 +553,7 @@ window.Art = (function () {
   function paintCave(index, alpha, now, scroll) {
     var layers = cache[index];
     if (!layers) { return; }
-    bctx.globalAlpha = alpha;
+    viewCtx.globalAlpha = alpha;
 
     drawTiled(layers.rock, scroll * 0.3);
 
@@ -519,25 +562,25 @@ window.Art = (function () {
     for (i = 0; i < worms.length; i++) {
       var wm = worms[i];
       img = reduce ? GLOW.frames[1] : GLOW.frames[(Math.floor(now / 260) + wm.ph) % 3];
-      bctx.drawImage(img, wm.x, Math.round(((wm.y - scroll * 0.4) % H + H) % H));
+      viewCtx.drawImage(img, wm.x, Math.round(((wm.y - scroll * 0.4) % H + H) % H));
     }
 
     if (index >= 3) {
       for (i = 0; i < crystals.length; i++) {
         var cr = crystals[i];
         img = CRYSTAL.frames[(Math.floor(now / 220) + cr.ph) % 4];
-        bctx.drawImage(img, cr.x, Math.round(((cr.y - scroll * 0.4) % H + H) % H), img.width * 2, img.height * 2);
+        viewCtx.drawImage(img, cr.x, Math.round(((cr.y - scroll * 0.4) % H + H) % H), img.width * 2, img.height * 2);
       }
     }
 
     drawTiled(layers.wall, scroll * 0.8);
     drawZoneProps(now, index, scroll);
-    bctx.drawImage(layers.ceiling, 0, 0);
+    viewCtx.drawImage(layers.ceiling, 0, 0);
 
-    bctx.globalAlpha = 1;
+    viewCtx.globalAlpha = 1;
   }
 
-  function render(now) {
+  function render(now, dt) {
     var index = indexFor(s.shown);
     if (index !== s.zone) {
       if (s.zone >= 0) { s.prev = s.zone; s.blend = 1; }
@@ -546,8 +589,8 @@ window.Art = (function () {
 
     var scroll = reduce ? 0 : s.shown / MAX_DEPTH * 900;
 
-    bctx.fillStyle = "#060504";
-    bctx.fillRect(0, 0, W, H);
+    viewCtx.fillStyle = "#060504";
+    viewCtx.fillRect(0, 0, W, H);
 
     paintCave(index, 1, now, scroll);
     if (s.blend > 0 && s.prev >= 0 && s.prev !== index) {
@@ -555,10 +598,10 @@ window.Art = (function () {
     }
 
     drawLadder(scroll * 0.8);
-    drawLamp(now, ZONES[index].glow, s.shown);
+    drawLamp(now, index, s.shown);
 
     if (!reduce) {
-      dripTimer -= 16;
+      dripTimer -= dt;
       if (dripTimer <= 0) {
         dripTimer = 900 + Math.random() * 1400;
         drips.push({ x: Math.round(W * 0.08) + Math.floor(Math.random() * Math.round(W * 0.84)), y: Math.round(H * 0.2), age: 0 });
@@ -566,56 +609,65 @@ window.Art = (function () {
       }
       for (var i = drips.length - 1; i >= 0; i--) {
         var d = drips[i];
-        d.age += 16;
-        d.y += 1.1;
+        d.age += dt;
+        d.y += 1.1 * Math.min(2, dt / 16);
         var img = DRIP.frames[Math.min(2, Math.floor(d.age / 140))];
-        bctx.drawImage(img, d.x, Math.round(d.y));
+        viewCtx.drawImage(img, d.x, Math.round(d.y));
         if (d.y > H) { drips.splice(i, 1); }
       }
     }
 
     var j;
+    var moteFrame = Math.floor(now / 300);
     for (j = 0; j < motes.length; j++) {
       var m = motes[j];
       if (!reduce) {
         m.y += m.sp * 0.4;
         if (m.y > H) { m.y = 0; m.x = Math.floor(Math.random() * W); }
       }
-      var mote = DUST.frames[(Math.floor(now / 300) + m.ph) % 4];
-      bctx.globalAlpha = 0.65;
-      bctx.drawImage(mote, m.x, Math.round(m.y));
-      bctx.globalAlpha = 1;
+      var mote = DUST.frames[(moteFrame + m.ph) % 4];
+      viewCtx.globalAlpha = 0.65;
+      viewCtx.drawImage(mote, m.x, Math.round(m.y));
+      viewCtx.globalAlpha = 1;
     }
 
     drawNewt(now);
 
-    var vignette = bctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.7);
-    vignette.addColorStop(0, "rgba(0,0,0,0)");
-    vignette.addColorStop(1, "rgba(0,0,0,0.6)");
-    bctx.fillStyle = vignette;
-    bctx.fillRect(0, 0, W, H);
+    if (vignette) {
+      viewCtx.fillStyle = vignette;
+      viewCtx.fillRect(0, 0, W, H);
+    }
 
     if (s.flash > 0) {
-      bctx.fillStyle = "rgba(255,236,180," + (s.flash * 0.4).toFixed(3) + ")";
-      bctx.fillRect(0, 0, W, H);
+      viewCtx.fillStyle = "rgba(255,236,180," + (s.flash * 0.4).toFixed(3) + ")";
+      viewCtx.fillRect(0, 0, W, H);
     }
   }
 
-  function blit() {
-    var k = view.width / W;
-    var dx = 0;
-    var dy = 0;
+  /* The visible canvas is the art buffer. CSS scales it up by a whole number,
+     so there is no second full-screen copy to draw each frame.
+     Shake moves the element, not the pixels. */
+  function applyShake() {
     if (s.shake > 0 && !reduce) {
-      dx = Math.round((Math.random() - 0.5) * 2) * Math.round(k);
-      dy = Math.round((Math.random() - 0.5) * 2) * Math.round(k);
+      var dx = Math.round((Math.random() - 0.5) * 2) * scaleK;
+      var dy = Math.round((Math.random() - 0.5) * 2) * scaleK;
+      view.style.transform = "translate(" + dx + "px," + dy + "px)";
+    } else if (view.style.transform) {
+      view.style.transform = "";
     }
-    viewCtx.imageSmoothingEnabled = false;
-    viewCtx.fillStyle = "#060504";
-    viewCtx.fillRect(0, 0, view.width, view.height);
-    viewCtx.drawImage(buf, dx, dy, view.width, view.height);
+  }
+
+  var running = false;
+
+  function wake() {
+    if (running || document.hidden) { return; }
+    running = true;
+    s.t = 0;
+    requestAnimationFrame(loop);
   }
 
   function loop(now) {
+    if (document.hidden) { running = false; return; }
     if (!s.t) { s.t = now; }
     var dt = Math.min(60, now - s.t);
     s.t = now;
@@ -646,47 +698,86 @@ window.Art = (function () {
       s.nextBlink = now + 2400 + Math.random() * 2600;
     }
 
-    render(now);
-    blit();
+    render(now, dt);
+    applyShake();
+
+    /* With reduced motion the cave can settle. Redraw only on a state change. */
+    if (reduce && !cam.on && s.mood === "idle" && s.blend === 0 && s.flash === 0 && s.shake === 0) {
+      running = false;
+      return;
+    }
+
     requestAnimationFrame(loop);
+  }
+
+  var scaleK = 2;
+  var lastCW = 0;
+  var lastCH = 0;
+  var resizeTimer = 0;
+
+  function onResize() {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(resize, 150);
   }
 
   /* Integer scale: every art pixel is exactly k screen pixels, so nothing blurs. */
   function resize() {
     var cw = document.documentElement.clientWidth || window.innerWidth;
     var ch = window.innerHeight;
+    if (cw === lastCW && ch === lastCH) { return; }
+
     var k = Math.floor(cw / 300);
     k = Math.max(2, Math.min(6, k));
-    W = Math.floor(cw / k);
-    H = Math.floor(ch / k);
+    var nextW = Math.floor(cw / k);
+    var oldCH = lastCH;
+    lastCW = cw;
+    lastCH = ch;
 
-    view.width = W * k;
-    view.height = H * k;
+    /* A small height change (mobile URL bar) keeps the layers and the scene.
+       Only the canvas size and the vignette depend on the new height. */
+    if (nextW === W && oldCH > 0 && Math.abs(ch - oldCH) <= 160) {
+      H = Math.floor(ch / k);
+      scaleK = k;
+      view.width = W;
+      view.height = H;
+      view.style.width = (W * k) + "px";
+      view.style.height = (H * k) + "px";
+      view.style.left = Math.floor((cw - W * k) / 2) + "px";
+      viewCtx = view.getContext("2d");
+      viewCtx.imageSmoothingEnabled = false;
+      buildVignette();
+      wake();
+      return;
+    }
+
+    W = nextW;
+    H = Math.floor(ch / k);
+    scaleK = k;
+    view.width = W;
+    view.height = H;
     view.style.width = (W * k) + "px";
     view.style.height = (H * k) + "px";
     view.style.left = Math.floor((cw - W * k) / 2) + "px";
     viewCtx = view.getContext("2d");
     viewCtx.imageSmoothingEnabled = false;
 
-    buf.width = W;
-    buf.height = H;
-    bctx = buf.getContext("2d");
-    bctx.imageSmoothingEnabled = false;
-
     buildLayers();
+    buildGlows();
+    buildVignette();
     seedScene();
     s.prev = -1;
     s.blend = 0;
     s.zone = -1;
+    wake();
   }
 
   function init(element) {
     view = element;
-    buf = canvas(W, H);
-    bctx = buf.getContext("2d");
+    viewCtx = view.getContext("2d");
     resize();
-    window.addEventListener("resize", resize);
-    requestAnimationFrame(loop);
+    window.addEventListener("resize", onResize);
+    document.addEventListener("visibilitychange", wake);
+    wake();
   }
 
   function setDepth(metres) {
@@ -694,6 +785,7 @@ window.Art = (function () {
     s.shown = s.depth;
     cam.on = false;
     cam.onLand = null;
+    wake();
   }
 
   /* Camera travels down to the new depth, the way the dive should read.
@@ -714,11 +806,13 @@ window.Art = (function () {
     s.depth = target;
     s.mood = "fall";
     s.moodEnd = performance.now() + cam.dur;
+    wake();
   }
 
   function mood(name) {
     s.mood = name;
     s.moodEnd = performance.now() + (name === "cheer" ? 1400 : 900);
+    wake();
   }
 
   function hit(strong) {

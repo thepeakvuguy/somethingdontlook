@@ -28,9 +28,12 @@
     end: $("screen-end")
   };
 
-  var run = { index: 0, points: 0, results: [], phase: "idle", raf: 0, timeout: 0 };
+  var run = { index: 0, points: 0, results: [], phase: "idle", tick: 0, timeout: 0 };
+  var fuseEl = $("fuse");
   var fuseBlocks = [];
   var lastZone = "";
+  var lastOn = -1;
+  var lastHot = null;
   var countTimer = 0;
 
   /* ---------- helpers ---------- */
@@ -85,41 +88,51 @@
   /* ---------- fuse ---------- */
 
   function buildFuse() {
-    var fuse = $("fuse");
-    fuse.innerHTML = "";
+    fuseEl.innerHTML = "";
     fuseBlocks = [];
     for (var i = 0; i < FUSE_BLOCKS; i++) {
       var block = document.createElement("i");
-      fuse.appendChild(block);
+      fuseEl.appendChild(block);
       fuseBlocks.push(block);
     }
+    lastOn = -1;
+    lastHot = null;
   }
 
+  /* The fuse has 22 blocks over 25 s, so it only changes about once a second.
+     Touch the DOM on a block change, not on every frame. */
   function setFuse(fraction) {
     var left = Math.max(0, Math.min(1, fraction));
     var on = Math.ceil(left * FUSE_BLOCKS);
-    for (var i = 0; i < fuseBlocks.length; i++) {
-      fuseBlocks[i].classList.toggle("spent", i >= on);
+    if (on !== lastOn) {
+      for (var i = 0; i < fuseBlocks.length; i++) {
+        fuseBlocks[i].classList.toggle("spent", i >= on);
+      }
+      lastOn = on;
     }
-    $("fuse").classList.toggle("hot", left < 0.25);
+    var hot = left < 0.25;
+    if (hot !== lastHot) {
+      fuseEl.classList.toggle("hot", hot);
+      lastHot = hot;
+    }
   }
 
   /* Wall-clock deadline, so the clock stays honest when the tab loses focus.
-     requestAnimationFrame only paints the fuse. */
+     A slow interval paints the fuse. No frame loop runs while the player types. */
   function countdown(ms, done) {
     var start = performance.now();
-    cancelAnimationFrame(run.raf);
+    window.clearInterval(run.tick);
     window.clearTimeout(run.timeout);
 
-    function tick(now) {
-      var t = Math.min((now - start) / ms, 1);
+    function tick() {
+      var t = Math.min((performance.now() - start) / ms, 1);
       setFuse(1 - t);
-      if (t < 1) { run.raf = requestAnimationFrame(tick); }
+      if (t >= 1) { window.clearInterval(run.tick); }
     }
-    run.raf = requestAnimationFrame(tick);
+    run.tick = window.setInterval(tick, 200);
 
     run.timeout = window.setTimeout(function () {
-      cancelAnimationFrame(run.raf);
+      window.clearInterval(run.tick);
       setFuse(0);
       done();
     }, ms);
@@ -128,10 +141,10 @@
   /* ---------- round ---------- */
 
   function start() {
-    cancelAnimationFrame(run.raf);
+    window.clearInterval(run.tick);
     window.clearTimeout(run.timeout);
     window.clearInterval(countTimer);
-    run = { index: 0, points: 0, results: [], phase: "idle", raf: 0, timeout: 0 };
+    run = { index: 0, points: 0, results: [], phase: "idle", tick: 0, timeout: 0 };
     lastZone = "";
     if (window.Art) { window.Art.reset(); }
     show("dive");
@@ -187,7 +200,7 @@
   function finishQuestion(reason, raw, hit) {
     if (run.phase !== "typing") { return; }
     run.phase = "reveal";
-    cancelAnimationFrame(run.raf);
+    window.clearInterval(run.tick);
     window.clearTimeout(run.timeout);
     setFuse(0);
     $("hint").classList.remove("warn");
@@ -266,6 +279,7 @@
       window.Art.mood(depth > 0 ? "cheer" : "sad");
     }
     countUp(depth);
+    registerWorker();
   }
 
   function countUp(target) {
@@ -383,6 +397,7 @@
       $("end-eyebrow").textContent = "Today's dive is done";
       show("end");
       if (window.Art) { window.Art.setDepth(saved.depth); }
+      registerWorker();
     } else {
       show("start");
       if (window.Art) { window.Art.reset(); }
@@ -396,6 +411,14 @@
       event.preventDefault();
       submit();
     });
+
+  }
+
+  /* Repeat visits load from the cache. Register after a dive, never during one. */
+  function registerWorker() {
+    if (registerWorker.done || !("serviceWorker" in navigator)) { return; }
+    registerWorker.done = true;
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
   }
 
   boot();

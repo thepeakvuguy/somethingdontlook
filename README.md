@@ -17,13 +17,23 @@ Live at <https://quir.k.vu>.
 ## Files
 
 - `index.html` — all markup, all CSS, the font faces and the preloads. One file, so the first paint needs no extra request.
-- `app.js` — one bundle: cave art, the question data and the game flow, in that order.
+- `app.js` — one minified bundle: cave art, the question data and the game flow, in that order. Built from `art.js`, `data.js` and `game.js`.
 - `fonts/ps2p.woff2` — Press Start 2P, cut down to the characters the UI uses (2.4 KB).
 - `fonts/pixelify.woff2` — Pixelify Sans variable font, 400 to 700 (12 KB).
-- `sw.js` — cache worker for repeat visits.
-- `art.js`, `data.js`, `game.js`, `style.css` — the old separate files. They are no longer loaded. Keep them until old cached HTML from version 6 expires.
+- `sw.js` — cache worker for repeat visits. It registers after the first finished dive, never during one.
+- `art.js`, `data.js`, `game.js` — the readable sources for `app.js`. Not loaded by the page.
+- `style.css` — the old stylesheet. The live CSS is inline in `index.html`, so edit it there.
 
-There is no build step. Edit `index.html` and `app.js` directly.
+## Build
+
+`app.js` is generated. After a change to `art.js`, `data.js` or `game.js`:
+
+```
+cat art.js data.js game.js > /tmp/quirk.js
+npx terser /tmp/quirk.js -c -m --comments false -o app.js
+```
+
+Then raise the version in `index.html` (fonts and script), in `sw.js` (cache name and asset URLs) and in the `CACHE` constant.
 
 ## Performance
 
@@ -37,7 +47,8 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - Zone props (vines, webs, crystals, lava) are seeded once per size. The loop only moves them.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
-- A resize waits 150 ms and rebuilds nothing when the size did not change.
+- A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
+- `app.js` is minified: 29.6 KB raw, 10.5 KB gzip.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 
 Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after a change.
