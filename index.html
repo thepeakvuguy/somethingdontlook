@@ -7,10 +7,500 @@
 <meta name="description" content="QUIRK is a free daily guessing game. Seven questions, 25 seconds to answer each one, and the rarest answer wins.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b0908'/%3E%3Crect x='3' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='11' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='2' y='4' width='12' height='8' fill='%23f2b544'/%3E%3Crect x='4' y='6' width='8' height='4' fill='%23ffe9a8'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%237a4a12'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%237a4a12'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#0a0806">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./style.css?v=6">
+<link rel="preload" href="./fonts/ps2p.woff2?v=8" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/pixelify.woff2?v=8" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("./fonts/ps2p.woff2?v=8") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("./fonts/pixelify.woff2?v=8") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* QUIRK UI.
+   Grid: one base unit, 4px. All borders, spacing and box sizes are multiples of it.
+   Font sizes are multiples of 4px so the pixel fonts stay crisp.
+   The cave canvas uses its own integer scale k, so one art pixel is k screen pixels. */
+
+:root {
+  --bg: #0a0806;
+  --ink: #f2e7d0;
+  --dim: #a89a80;
+  --amber: #f2b544;
+  --amber-2: #ffd489;
+  --rust: #c4642a;
+  --pink: #ff7fd0;
+  --pixel: "Press Start 2P", "Courier New", monospace;
+  --body: "Pixelify Sans", "Trebuchet MS", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+:root { color-scheme: dark; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
+
+html { scrollbar-gutter: stable; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-x: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* art.js sets an explicit pixel size and a left offset that is a whole pixel. */
+#cave {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: block;
+  z-index: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.scanlines {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, .22) 3px,
+    rgba(0, 0, 0, .22) 4px
+  );
+  opacity: .32;
+}
+
+.shell {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 768px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.brand {
+  font-family: var(--pixel);
+  font-size: 16px;
+  letter-spacing: .12em;
+  color: var(--amber-2);
+  text-shadow: 0 4px 0 #3d2a10, 0 0 20px rgba(242, 181, 68, .35);
+}
+
+.meta {
+  font-family: var(--pixel);
+  font-size: 8px;
+  letter-spacing: .16em;
+  color: var(--dim);
+}
+
+.hidden { display: none !important; }
+
+/* ---------------- start ---------------- */
+
+.start { padding-top: 32px; }
+
+.eyebrow {
+  margin: 0 0 12px;
+  font-family: var(--pixel);
+  font-size: 8px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--pixel);
+  font-size: 32px;
+  line-height: 1;
+  letter-spacing: .04em;
+  color: #ffe9b8;
+  text-shadow: 0 4px 0 #7a4a12, 0 0 40px rgba(242, 181, 68, .4);
+}
+
+.tagline {
+  margin: 16px 0 0;
+  font-size: 16px;
+  color: #d9c9a8;
+  max-width: 24ch;
+}
+
+.rules {
+  list-style: none;
+  margin: 24px 0 28px;
+  padding: 16px;
+  border: 4px solid #000;
+  background: rgba(16, 12, 8, .82);
+  box-shadow: inset 0 4px 0 #3a2d1c, 0 4px 0 rgba(0, 0, 0, .55);
+}
+
+.rules li {
+  position: relative;
+  padding: 8px 0 8px 20px;
+  font-size: 16px;
+  color: #cdbb9a;
+}
+
+.rules li + li { border-top: 4px dashed rgba(122, 100, 66, .35); }
+
+.rules li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 16px;
+  width: 8px;
+  height: 8px;
+  background: var(--amber);
+}
+
+.rules b { color: #ffe9b8; font-weight: 600; }
+
+.btn {
+  display: inline-block;
+  padding: 16px 24px;
+  border: 4px solid #000;
+  background: var(--amber);
+  color: #201307;
+  font-family: var(--pixel);
+  font-size: 12px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: inset 0 -4px 0 rgba(122, 68, 12, .55), inset 0 4px 0 rgba(255, 240, 190, .65), 0 4px 0 #000;
+  transition: transform .06s steps(1), box-shadow .06s steps(1);
+}
+
+.btn:hover { background: #ffc95c; }
+
+.btn:active {
+  transform: translateY(4px);
+  box-shadow: inset 0 -4px 0 rgba(122, 68, 12, .55), inset 0 4px 0 rgba(255, 240, 190, .5), 0 0 0 #000;
+}
+
+.btn:disabled {
+  background: #4b3f2c;
+  color: #8d7c60;
+  cursor: default;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .3), 0 4px 0 #000;
+}
+
+.btn:focus-visible { outline: 4px solid #ffe9b8; outline-offset: 4px; }
+
+.start .btn { width: 100%; }
+
+.fine {
+  margin: 16px 0 0;
+  font-size: 16px;
+  color: var(--dim);
+}
+
+/* ---------------- card ---------------- */
+
+.card {
+  border: 4px solid #000;
+  background: rgba(18, 14, 9, .93);
+  padding: 20px 20px 24px;
+  box-shadow: inset 0 4px 0 #3a2d1c, inset 0 -4px 0 #000, 0 8px 0 rgba(0, 0, 0, .6);
+  min-height: 304px;
+}
+
+.qhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-family: var(--pixel);
+  font-size: 8px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.hud-right {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.zone-now {
+  font-size: 8px;
+  letter-spacing: .08em;
+  color: var(--dim);
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 46vw;
+}
+
+.zone-now.pulse {
+  animation: zonePulse .8s steps(4);
+}
+
+@keyframes zonePulse {
+  0% { color: var(--amber-2); transform: translateY(-4px); }
+  40% { color: var(--pink); transform: translateY(0); }
+  100% { color: var(--dim); transform: translateY(0); }
+}
+
+.depth-now {
+  font-size: 12px;
+  color: var(--amber-2);
+  letter-spacing: .06em;
+}
+
+.question {
+  margin: 0;
+  font-family: var(--body);
+  font-weight: 700;
+  font-size: 24px;
+  line-height: 1.2;
+  color: #fdf3dd;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, .7);
+  min-height: 80px;
+}
+
+.hint {
+  margin: 12px 0 0;
+  font-size: 16px;
+  color: var(--dim);
+  min-height: 1.5em;
+  transition: color .1s steps(1);
+}
+
+.hint.warn { color: #ff9a6a; }
+
+.fuse {
+  display: flex;
+  gap: 4px;
+  margin: 20px 0 16px;
+  height: 16px;
+}
+
+.fuse i {
+  flex: 1 1 0;
+  background: var(--amber);
+  box-shadow: inset 0 -4px 0 rgba(122, 68, 12, .5);
+}
+
+.fuse i.spent {
+  background: #33281a;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .5);
+}
+
+.fuse.hot i:not(.spent) { background: var(--rust); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .35); }
+
+#answer-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#answer {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 16px;
+  border: 4px solid #000;
+  background: #0d0a06;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 20px;
+  line-height: 1.2;
+  box-shadow: inset 0 4px 0 rgba(0, 0, 0, .8), inset 0 -4px 0 rgba(74, 58, 38, .5);
+}
+
+#answer::placeholder { color: #6b5c46; }
+#answer:focus { outline: 4px solid var(--amber); outline-offset: 0; }
+#answer:disabled { opacity: .55; }
+
+#answer-form .btn { flex: 0 0 auto; padding: 16px 24px; }
+
+/* ---------------- reveal ---------------- */
+
+.reveal { margin-top: 20px; }
+
+.stamp {
+  display: inline-block;
+  padding: 12px 16px;
+  border: 4px solid #000;
+  font-family: var(--pixel);
+  font-size: 12px;
+  line-height: 1.5;
+  letter-spacing: .04em;
+  white-space: normal;
+  max-width: 100%;
+  color: #1a1206;
+  background: var(--amber);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), 0 4px 0 #000;
+  animation: slam .22s steps(3);
+}
+
+.stamp.tier-grit { background: #9b8f79; }
+.stamp.tier-shale { background: #b09a7c; }
+.stamp.tier-quartz { background: #cfe0ea; }
+.stamp.tier-silver { background: #c9d3dc; }
+.stamp.tier-gold { background: var(--amber); }
+.stamp.tier-quirk { background: var(--pink); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), 0 4px 0 #000, 0 0 28px rgba(255, 127, 208, .55); }
+.stamp.tier-miss { background: #6f6250; color: #f2e7d0; }
+
+@keyframes slam {
+  0% { transform: translateY(-16px) scale(1.15); }
+  70% { transform: translateY(4px) scale(.98); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+.reveal-line {
+  margin: 16px 0 20px;
+  font-size: 16px;
+  color: #d9c9a8;
+  line-height: 1.5;
+}
+
+/* ---------------- end ---------------- */
+
+.depth {
+  margin: 0;
+  font-family: var(--pixel);
+  font-size: 28px;
+  line-height: 1.2;
+  color: #ffe9b8;
+  text-shadow: 0 4px 0 #7a4a12, 0 0 40px rgba(242, 181, 68, .35);
+}
+
+#end-zone { max-width: 34ch; }
+
+.results {
+  list-style: none;
+  margin: 24px 0;
+  padding: 0;
+  border: 4px solid #000;
+  background: rgba(14, 11, 7, .9);
+  box-shadow: inset 0 4px 0 #3a2d1c, 0 4px 0 rgba(0, 0, 0, .55);
+}
+
+.results li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 4px dashed rgba(122, 100, 66, .3);
+}
+
+.results li:last-child { border-bottom: 0; }
+
+.chip {
+  width: 20px;
+  height: 20px;
+  border: 4px solid #000;
+  background: var(--amber);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25);
+}
+
+.chip.tier-grit { background: #9b8f79; }
+.chip.tier-shale { background: #b09a7c; }
+.chip.tier-quartz { background: #cfe0ea; }
+.chip.tier-silver { background: #c9d3dc; }
+.chip.tier-gold { background: var(--amber); }
+.chip.tier-quirk { background: var(--pink); }
+.chip.tier-miss { background: #4b3f2c; }
+
+.r-answer {
+  font-size: 16px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.r-answer small {
+  display: block;
+  color: var(--dim);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.r-tier {
+  font-family: var(--pixel);
+  font-size: 8px;
+  letter-spacing: .06em;
+  color: var(--amber-2);
+  white-space: nowrap;
+}
+
+.r-tier.miss { color: #8d7c60; }
+
+/* ---------------- phone ---------------- */
+
+@media (max-width: 480px) {
+  .zone-now { display: none; }
+  .depth-now { font-size: 12px; }
+  .card { padding: 16px; }
+  .question { min-height: 80px; }
+  #answer-form .btn { flex: 1 1 100%; }
+}
+
+/* Type steps in whole pixels, never fluid sizes. */
+@media (min-width: 480px) {
+  .title { font-size: 48px; }
+  .tagline { font-size: 20px; }
+  .question { font-size: 28px; }
+  .depth { font-size: 40px; }
+}
+
+/* ---------------- wide ---------------- */
+
+@media (min-width: 720px) {
+  .shell { padding: 32px 24px 72px; }
+  .brand { font-size: 24px; }
+  .title { font-size: 64px; }
+  .tagline { font-size: 20px; }
+  .depth { font-size: 56px; }
+  .meta { font-size: 12px; }
+  .card { padding: 24px 32px 32px; }
+  .question { font-size: 32px; }
+  #answer-form .btn { padding: 16px 32px; }
+  .start .btn { width: auto; padding-left: 32px; padding-right: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+<script defer src="./app.js?v=8"></script>
 </head>
 <body>
 
@@ -84,8 +574,5 @@
 
 </main>
 
-<script src="./art.js?v=6"></script>
-<script src="./data.js?v=6"></script>
-<script src="./game.js?v=6"></script>
 </body>
 </html>

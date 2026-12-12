@@ -14,6 +14,34 @@ Live at <https://quir.k.vu>.
 - An answer that is not in the list does not count and does not cost points. The clock keeps running.
 - The dive ends after the seventh question. One dive a day is saved in `localStorage`.
 
+## Files
+
+- `index.html` — all markup, all CSS, the font faces and the preloads. One file, so the first paint needs no extra request.
+- `app.js` — one bundle: cave art, the question data and the game flow, in that order.
+- `fonts/ps2p.woff2` — Press Start 2P, cut down to the characters the UI uses (2.4 KB).
+- `fonts/pixelify.woff2` — Pixelify Sans variable font, 400 to 700 (12 KB).
+- `sw.js` — cache worker for repeat visits.
+- `art.js`, `data.js`, `game.js`, `style.css` — the old separate files. They are no longer loaded. Keep them until old cached HTML from version 6 expires.
+
+There is no build step. Edit `index.html` and `app.js` directly.
+
+## Performance
+
+Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
+
+- Fonts are self-hosted, subset and preloaded. No request to Google.
+- CSS is inline. The document needs no stylesheet round trip.
+- One deferred script, one request, one origin.
+- The cave draws into one canvas at art resolution (about 207 × 368) and CSS scales it by a whole number. There is no second full-screen copy.
+- The vignette and the five lamp glows are built once per size. No gradients are made per frame.
+- Zone props (vines, webs, crystals, lava) are seeded once per size. The loop only moves them.
+- The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
+- The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
+- A resize waits 150 ms and rebuilds nothing when the size did not change.
+- `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
+
+Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after a change.
+
 ## Matched from Krillion
 
 | Rule | QUIRK |
@@ -32,14 +60,7 @@ Live at <https://quir.k.vu>.
 
 - The 3 second preview time. The user asked for one timer, so a question gets 25 seconds total.
 - Three free games a day, accounts, streaks, archives, packs, party mode and 22 languages. Not built.
-
-## Files
-
-- `index.html` — three screens: start, dive, end.
-- `style.css` — pixel UI on a 4 px grid.
-- `art.js` — cave renderer. Integer scale: `k = floor(width / 300)` clamped to 2–6, so one art pixel is k screen pixels. Crossfades the zone palette while the camera descends.
-- `data.js` — seven questions and their tiered answers.
-- `game.js` — flow, one 25 second timer, matching, day lock, share.
+- One fixed set of seven questions, so the dive repeats each day.
 
 ## Zones
 
@@ -66,8 +87,6 @@ Open <http://localhost:3000>.
 ## Hosting
 
 GitHub Pages from the `main` branch. `CNAME` points to `quir.k.vu`.
-
-Asset links carry `?v=N`. Raise N in `index.html` after a change so browsers fetch the new files.
 
 ## Test answers
 
