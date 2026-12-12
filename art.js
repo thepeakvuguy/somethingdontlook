@@ -1,8 +1,10 @@
 window.Art = (function () {
   "use strict";
 
+  var REF = 320;        /* design width of the cave */
+  var MAX_DEPTH = 7000; /* 7 questions x 100 points x 10 m */
   var W = 320;
-  var H = 180;
+  var H = 200;
 
   var view = null;
   var viewCtx = null;
@@ -16,13 +18,15 @@ window.Art = (function () {
     moodEnd: 0,
     flash: 0,
     shake: 0,
-    wipe: 0,
+    blend: 0,
     zone: -1,
-    primed: false,
+    prev: -1,
     nextBlink: 2200,
     blinkEnd: 0,
     t: 0
   };
+
+  var cam = { from: 0, to: 0, start: 0, dur: 0, on: false };
 
   var reduce = false;
   try {
@@ -45,22 +49,25 @@ window.Art = (function () {
     return "rgb(" + mix(r) + "," + mix(g) + "," + mix(b) + ")";
   }
 
-  /* One table for the whole game: thresholds, names, notes and colours. */
+  /* One table for the whole game: thresholds, names, notes and colours.
+     7 questions x 100 points x 10 m = 7000 m, so the zones spread over 7 km. */
   var ZONES = [
     { at: 0, name: "the entrance", note: "Daylight is still behind you.", bg: "#1c1610", far: "#332a1c", mid: "#2a2115", near: "#0f0b06", glow: "#ffd489" },
-    { at: 100, name: "the moss passage", note: "Damp stone and green light.", bg: "#14190f", far: "#2a3820", mid: "#22301a", near: "#0a0f07", glow: "#b8e07a" },
-    { at: 300, name: "the dark zone", note: "No daylight reaches here.", bg: "#0e0d15", far: "#1d1e33", mid: "#161728", near: "#07070d", glow: "#8fb8e8" },
-    { at: 1000, name: "the crystal gallery", note: "The walls glitter as you pass.", bg: "#120e24", far: "#241b44", mid: "#1a1434", near: "#080514", glow: "#c39bff" },
-    { at: 2500, name: "the rift", note: "The rock opens up under you.", bg: "#160c08", far: "#2a1610", mid: "#1e0f0a", near: "#080302", glow: "#ff8a5c" }
+    { at: 300, name: "the moss passage", note: "Damp stone and green light.", bg: "#14190f", far: "#2a3820", mid: "#22301a", near: "#0a0f07", glow: "#b8e07a" },
+    { at: 1000, name: "the dark zone", note: "No daylight reaches here.", bg: "#0e0d15", far: "#1d1e33", mid: "#161728", near: "#07070d", glow: "#8fb8e8" },
+    { at: 2500, name: "the crystal gallery", note: "The walls glitter as you pass.", bg: "#120e24", far: "#241b44", mid: "#1a1434", near: "#080514", glow: "#c39bff" },
+    { at: 4500, name: "the rift", note: "The rock opens up under you.", bg: "#160c08", far: "#2a1610", mid: "#1e0f0a", near: "#080302", glow: "#ff8a5c" }
   ];
 
-  function zoneFor(depth) {
-    var zone = ZONES[0];
+  function indexFor(depth) {
+    var index = 0;
     for (var i = 0; i < ZONES.length; i++) {
-      if (depth >= ZONES[i].at) { zone = ZONES[i]; }
+      if (depth >= ZONES[i].at) { index = i; }
     }
-    return zone;
+    return index;
   }
+
+  function zoneFor(depth) { return ZONES[indexFor(depth)]; }
 
   /* ---------------- sprites ---------------- */
 
@@ -100,252 +107,50 @@ window.Art = (function () {
     return a.frames[index];
   }
 
-  var NEWT_PAL = { o: "#17130d", b: "#93b877", l: "#c8dda6", d: "#6b8a51", e: "#12100c", w: "#f6efd9", p: "#c98f86", m: "#3a2f22" };
+  var NEWT_PAL = { o: "#17130d", b: "#93b877", d: "#6b8a51", e: "#12100c", w: "#f6efd9", p: "#c98f86", m: "#3a2f22" };
 
   var NEWT = {
     idle: anim([
-      [
-        "...........",
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obebbbebo.",
-        ".obbbbbbbo.",
-        "..o.bbb.o..",
-        "...o...o...",
-        "..........."
-      ],
-      [
-        "...........",
-        "p.........p",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obebbbebo.",
-        ".obbbbbbbo.",
-        "..o.bbb.o..",
-        "..o.....o..",
-        "..........."
-      ],
-      [
-        "...........",
-        "...........",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obebbbebo.",
-        ".obbbbbbbo.",
-        "..o.bbb.o..",
-        "...o...o...",
-        "...m...m..."
-      ],
-      [
-        "...........",
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obebbbebo.",
-        ".obbbbbbbo.",
-        "..o.bbb.om.",
-        "...o...o.m."
-      ]
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".obbbbbbbo.", "..o.bbb.o..", "...o...o...", "..........."],
+      ["p.........p", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".obbbbbbbo.", "..o.bbb.o..", "..o.....o..", "..........."],
+      ["...........", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".obbbbbbbo.", "..o.bbb.o..", "...o...o...", "...m...m..."],
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".obbbbbbbo.", "..o.bbb.om.", "...o...o.m.", "..........."]
     ], NEWT_PAL, 4),
 
     blink: anim([
-      [
-        "...........",
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obdbbbdbo.",
-        ".obbbbbbbo.",
-        "..o.bbb.o..",
-        "...o...o...",
-        "..........."
-      ],
-      [
-        "...........",
-        "p.........p",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obbbbbbbo.",
-        ".obbbbbbbo.",
-        "..o.bbb.o..",
-        "..o.....o..",
-        "..........."
-      ]
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obdbbbdbo.", ".obbbbbbbo.", "..o.bbb.o..", "...o...o...", "..........."],
+      ["p.........p", "..ooooooo..", ".obbbbbbbo.", ".obbbbbbbo.", ".obbbbbbbo.", "..o.bbb.o..", "..o.....o..", "..........."]
     ], NEWT_PAL, 8),
 
     fall: anim([
-      [
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obwbbbwbo.",
-        ".obbbbbbbo.",
-        ".o.ooooo.o.",
-        "...o...o...",
-        "...........",
-        "..........."
-      ],
-      [
-        "...........",
-        "...........",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obwbbbwbo.",
-        ".obbbbbbbo.",
-        ".o.o.b.o.o.",
-        "...o...o...",
-        "...m...m..."
-      ],
-      [
-        "...........",
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obwbbbwbo.",
-        ".obbbbbbbo.",
-        ".o.ooooo.o.",
-        "...o...o...",
-        "..........."
-      ]
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obwbbbwbo.", ".obbbbbbbo.", ".o.ooooo.o.", "...o...o...", "..........."],
+      ["...........", "..ooooooo..", ".obbbbbbbo.", ".obwbbbwbo.", ".obbbbbbbo.", ".o.o.b.o.o.", "...o...o...", "...m...m..."],
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obwbbbwbo.", ".obbbbbbbo.", ".o.ooooo.o.", "...o...o...", "..........."]
     ], NEWT_PAL, 10),
 
     sad: anim([
-      [
-        "...........",
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obdbbbdbo.",
-        ".obbbbbdbo.",
-        "..o.bbb.o..",
-        "...o...o...",
-        "..........."
-      ],
-      [
-        "...........",
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obdbbbdbo.",
-        ".obbbbbdbo.",
-        "..o.bbb.o..",
-        "..o.....o..",
-        "..........."
-      ]
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obdbbbdbo.", ".obbbbbdbo.", "..o.bbb.o..", "...o...o...", "..........."],
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obdbbbdbo.", ".obbbbbdbo.", "..o.bbb.o..", "..o.....o..", "..........."]
     ], NEWT_PAL, 3),
 
     cheer: anim([
-      [
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obebbbebo.",
-        ".obbbbbbbo.",
-        ".o.ooooo.o.",
-        "...o...o...",
-        "...m...m...",
-        "..........."
-      ],
-      [
-        "p.........p",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obebbbebo.",
-        ".obbbbbbbo.",
-        ".o.ooooo.o.",
-        "..o.....o..",
-        "...m...m...",
-        "..........."
-      ],
-      [
-        ".p.......p.",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obebbbebo.",
-        ".obbbbbbbo.",
-        ".o.ooooo.o.",
-        "..o.....o..",
-        "...m...m...",
-        "..........."
-      ],
-      [
-        "p.........p",
-        "..ooooooo..",
-        ".obbbbbbbo.",
-        ".obebbbebo.",
-        ".obbbbbbbo.",
-        ".o.ooooo.o.",
-        "...o...o...",
-        "..m.....m..",
-        "..........."
-      ]
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".o.ooooo.o.", "...o...o...", "...m...m...", "..........."],
+      ["p.........p", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".o.ooooo.o.", "..o.....o..", "...m...m...", "..........."],
+      [".p.......p.", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".o.ooooo.o.", "..o.....o..", "...m...m...", "..........."],
+      ["p.........p", "..ooooooo..", ".obbbbbbbo.", ".obebbbebo.", ".o.ooooo.o.", "...o...o...", "..m.....m..", "..........."]
     ], NEWT_PAL, 8)
   };
 
-  var LAMP_PAL = { o: "#17130d", m: "#7a6446", h: "#a98f63", g: "#f2b544", y: "#ffe9a8", r: "#c4642a", k: "#2a2118" };
+  var LAMP_PAL = { o: "#17130d", m: "#7a6446", g: "#f2b544", y: "#ffe9a8", k: "#2a2118" };
 
   var LAMP = anim([
-    [
-      "....o....",
-      "....o....",
-      "...omo...",
-      "..o...o..",
-      ".o.ggg.o.",
-      ".o.gyg.o.",
-      ".o.gyg.o.",
-      ".o.ggg.o.",
-      "..o...o..",
-      "..ommmo..",
-      "...oko...",
-      "....o...."
-    ],
-    [
-      "....o....",
-      "....o....",
-      "...omo...",
-      "..o...o..",
-      ".o.ggg.o.",
-      ".o.ggy.o.",
-      ".o.gyg.o.",
-      ".o.ggg.o.",
-      "..o...o..",
-      "..ommmo..",
-      "...oko...",
-      "....o...."
-    ],
-    [
-      "....o....",
-      "....o....",
-      "...omo...",
-      "..o...o..",
-      ".o.ggg.o.",
-      ".o.gyg.o.",
-      ".o.gyy.o.",
-      ".o.ggg.o.",
-      "..o...o..",
-      "..ommmo..",
-      "...oko...",
-      "....o...."
-    ],
-    [
-      "....o....",
-      "....o....",
-      "...omo...",
-      "..o...o..",
-      ".o.ggg.o.",
-      ".o.gyg.o.",
-      ".o.ggg.o.",
-      ".o.gyg.o.",
-      "..o...o..",
-      "..ommmo..",
-      "...oko...",
-      "....o...."
-    ]
+    ["....o....", "....o....", "...omo...", "..o...o..", ".o.ggg.o.", ".o.gyg.o.", ".o.gyg.o.", ".o.ggg.o.", "..o...o..", "..ommmo..", "...oko...", "....o...."],
+    ["....o....", "....o....", "...omo...", "..o...o..", ".o.ggg.o.", ".o.ggy.o.", ".o.gyg.o.", ".o.ggg.o.", "..o...o..", "..ommmo..", "...oko...", "....o...."],
+    ["....o....", "....o....", "...omo...", "..o...o..", ".o.ggg.o.", ".o.gyg.o.", ".o.gyy.o.", ".o.ggg.o.", "..o...o..", "..ommmo..", "...oko...", "....o...."],
+    ["....o....", "....o....", "...omo...", "..o...o..", ".o.ggg.o.", ".o.gyg.o.", ".o.ggg.o.", ".o.gyg.o.", "..o...o..", "..ommmo..", "...oko...", "....o...."]
   ], LAMP_PAL, 9);
 
   var GLOW_PAL = { y: "#cfe8a0", w: "#f2ffd0", d: "#6d8a4f" };
-
   var GLOW = anim([
     ["...", ".y.", "..."],
     [".y.", "ywy", ".y."],
@@ -367,52 +172,12 @@ window.Art = (function () {
     ["...", "wdw"]
   ], DRIP_PAL, 7);
 
-  var CRYST_PAL = { o: "#17130d", c: "#8f6dd8", l: "#cbb6f5", w: "#f0e6ff", d: "#5a3f96" };
+  var CRYST_PAL = { o: "#17130d", c: "#8f6dd8", l: "#cbb6f5", w: "#f0e6ff" };
   var CRYSTAL = anim([
-    [
-      "....o....",
-      "...oco...",
-      "..ocwco..",
-      ".occlcco.",
-      "oclllccco",
-      ".occlcco.",
-      "..occco..",
-      "...ooo...",
-      "........."
-    ],
-    [
-      "....o....",
-      "...oco...",
-      "..ocwco..",
-      ".occwcco.",
-      "occllwcco",
-      ".occlcco.",
-      "..occco..",
-      "...ooo...",
-      "........."
-    ],
-    [
-      "....o....",
-      "...oco...",
-      "..occo...",
-      ".occwcco.",
-      "occllccco",
-      ".occwcco.",
-      "..occco..",
-      "...ooo...",
-      "........."
-    ],
-    [
-      "....o....",
-      "...oco...",
-      "..ocwco..",
-      ".occlcco.",
-      "occlwccco",
-      ".occlcco.",
-      "..occco..",
-      "...ooo...",
-      "........."
-    ]
+    ["....o....", "...oco...", "..ocwco..", ".occlcco.", "oclllccco", ".occlcco.", "..occco..", "...ooo...", "........."],
+    ["....o....", "...oco...", "..ocwco..", ".occwcco.", "occllwcco", ".occlcco.", "..occco..", "...ooo...", "........."],
+    ["....o....", "...oco...", "..occo...", ".occwcco.", "occllccco", ".occwcco.", "..occco..", "...ooo...", "........."],
+    ["....o....", "...oco...", "..ocwco..", ".occlcco.", "occlwccco", ".occlcco.", "..occco..", "...ooo...", "........."]
   ], CRYST_PAL, 5);
 
   /* ---------------- layers ---------------- */
@@ -432,7 +197,7 @@ window.Art = (function () {
     return c;
   }
 
-  /* distant rock face, seen behind the shaft */
+  /* distant rock face behind the shaft */
   function rockLayer(zone) {
     var c = canvas(W, H * 2);
     var g = c.getContext("2d");
@@ -444,8 +209,7 @@ window.Art = (function () {
     g.fillStyle = shade(zone.bg, -8);
     g.fillRect(0, 0, W, c.height);
 
-    for (y = 0; y < c.height; y += 1) {
-      if (y % 3 !== 0) { continue; }
+    for (y = 0; y < c.height; y += 3) {
       g.fillStyle = shade(zone.bg, (y % 9 === 0) ? -6 : -28);
       g.fillRect(0, y, W, 1);
     }
@@ -464,7 +228,7 @@ window.Art = (function () {
       }
     }
 
-    for (i = 0; i < 220; i++) {
+    for (i = 0; i < 200; i++) {
       x = Math.floor(rand() * W);
       y = Math.floor(rand() * c.height);
       g.fillStyle = shade(zone.far, rand() > 0.5 ? -34 : -16);
@@ -474,44 +238,33 @@ window.Art = (function () {
     return c;
   }
 
-  /* the two shaft walls, scrolling past */
+  /* shaft walls */
   function wallLayer(zone) {
     var c = canvas(W, H * 2);
     var g = c.getContext("2d");
     var rand = seeded(77);
     var y;
     var x;
-
-    function wallWidth(base, wobble) {
-      return Math.round(base + Math.sin(y / 26) * wobble + rand() * wobble * 0.6);
-    }
+    var i;
 
     for (y = 0; y < c.height; y += 1) {
-      var lw = wallWidth(W * 0.055, W * 0.012);
-      var rw = wallWidth(W * 0.055, W * 0.012);
+      var lw = Math.round(W * 0.055 + Math.sin(y / 26) * W * 0.012 + rand() * W * 0.01);
+      var rw = Math.round(W * 0.055 + Math.cos(y / 31) * W * 0.012 + rand() * W * 0.01);
 
       g.fillStyle = zone.near;
       g.fillRect(0, y, lw, 1);
       g.fillRect(W - rw, y, rw, 1);
-
       g.fillStyle = shade(zone.near, 26);
       g.fillRect(lw - 1, y, 1, 1);
       g.fillRect(W - rw, y, 1, 1);
-
       if (y % 11 === 0) {
         g.fillStyle = shade(zone.near, 12);
         g.fillRect(0, y, lw, 1);
         g.fillRect(W - rw, y, rw, 1);
       }
-      if (y % 17 === 0) {
-        g.fillStyle = shade(zone.near, 6);
-        g.fillRect(lw >> 1, y, 1, 3);
-        g.fillRect(W - (rw >> 1), y, 1, 3);
-      }
     }
 
-    /* outcrops biting into the shaft */
-    for (var i = 0; i < 16; i++) {
+    for (i = 0; i < 16; i++) {
       var oy = Math.floor(rand() * c.height);
       var right = rand() > 0.5;
       var len = 5 + Math.floor(rand() * Math.round(W * 0.06));
@@ -529,7 +282,7 @@ window.Art = (function () {
     return c;
   }
 
-  /* fixed cave ceiling with stalactites, drawn at the top */
+  /* fixed ceiling with stalactites */
   function ceilingLayer(zone) {
     var h = Math.round(H * 0.2);
     var c = canvas(W, h);
@@ -560,13 +313,16 @@ window.Art = (function () {
     return c;
   }
 
-  var layers = { zone: -1, rock: null, wall: null, ceiling: null };
+  var cache = [];
 
-  function rebuildLayers(zone, index) {
-    layers.zone = index;
-    layers.rock = rockLayer(zone);
-    layers.wall = wallLayer(zone);
-    layers.ceiling = ceilingLayer(zone);
+  function buildLayers() {
+    cache = ZONES.map(function (zone) {
+      return {
+        rock: rockLayer(zone),
+        wall: wallLayer(zone),
+        ceiling: ceilingLayer(zone)
+      };
+    });
   }
 
   /* ---------------- scene bits ---------------- */
@@ -594,7 +350,6 @@ window.Art = (function () {
       crystals.push({ x: Math.round(W * 0.08) + Math.floor(rand() * Math.round(W * 0.8)), y: Math.floor(rand() * H), ph: Math.floor(rand() * 4) });
     }
   }
-  seedScene();
 
   function drawTiled(layer, offset) {
     var h = layer.height;
@@ -614,7 +369,7 @@ window.Art = (function () {
 
   function drawLamp(now, glowColour, depth) {
     var ceiling = Math.round(H * 0.2);
-    var ropeLength = ceiling + Math.min(Math.round(H * 0.22), Math.round(depth / 40) * 2);
+    var ropeLength = ceiling + Math.min(Math.round(H * 0.22), Math.round(depth / 100) * 2);
     var lx = Math.round(W * 0.12) + Math.round(Math.sin(now / 900));
     drawRope(lx + 8, ropeLength, now);
 
@@ -649,7 +404,6 @@ window.Art = (function () {
 
   /* ---------------- zone props ---------------- */
 
-  /* 0-100 m: timber supports and roots */
   function drawBeams(scroll) {
     var spacing = Math.max(70, Math.round(H * 0.42));
     var offset = -((scroll * 0.8) % spacing + spacing) % spacing;
@@ -669,7 +423,6 @@ window.Art = (function () {
     }
   }
 
-  /* 100-300 m: moss, vines and shallow water */
   function drawVines(now, scroll) {
     var r = seeded(33);
     for (var i = 0; i < 10; i++) {
@@ -688,7 +441,6 @@ window.Art = (function () {
     bctx.fillRect(0, H - 15, W, 1);
   }
 
-  /* 300-1000 m: webs and cold dust */
   function drawWebs(scroll) {
     var r = seeded(51);
     for (var i = 0; i < 5; i++) {
@@ -704,7 +456,6 @@ window.Art = (function () {
     }
   }
 
-  /* 1000-2500 m: crystal clusters on the walls */
   function drawCrystalWall(now, scroll) {
     var r = seeded(63);
     for (var i = 0; i < 6; i++) {
@@ -715,7 +466,6 @@ window.Art = (function () {
     }
   }
 
-  /* 2500 m and deeper: lava seams and embers */
   function drawLava(now, scroll) {
     var r = seeded(71);
     for (var i = 0; i < 5; i++) {
@@ -737,7 +487,7 @@ window.Art = (function () {
     else if (index === 1) { drawVines(now, scroll); }
     else if (index === 2) { drawWebs(scroll); }
     else if (index === 3) { drawCrystalWall(now, scroll); }
-    else if (index >= 4) { drawLava(now, scroll); }
+    else { drawLava(now, scroll); }
   }
 
   function drawNewt(now) {
@@ -753,50 +503,60 @@ window.Art = (function () {
 
     bctx.fillStyle = "rgba(0,0,0,0.45)";
     bctx.fillRect(x - 4, H - 31, img.width * 2 + 8, 3);
-
     bctx.drawImage(img, x, y, img.width * 2, img.height * 2);
   }
 
-  function render(now) {
-    var zone = zoneFor(s.shown);
-    var index = ZONES.indexOf(zone);
-    if (index !== layers.zone) { rebuildLayers(zone, index); }
-    if (!s.primed && s.depth > 0) {
-      s.primed = true;
-      s.zone = index;
-    } else if (index !== s.zone) {
-      s.zone = index;
-      s.wipe = 1;
-    }
+  /* ---------------- paint ---------------- */
 
-    var scroll = reduce ? 0 : s.shown / 3000 * 620;
-
-    bctx.fillStyle = shade(zone.bg, -40);
-    bctx.fillRect(0, 0, W, H);
+  function paintCave(index, alpha, now, scroll) {
+    var layers = cache[index];
+    if (!layers) { return; }
+    bctx.globalAlpha = alpha;
 
     drawTiled(layers.rock, scroll * 0.3);
 
     var i;
     var img;
-
     for (i = 0; i < worms.length; i++) {
       var wm = worms[i];
       img = reduce ? GLOW.frames[1] : GLOW.frames[(Math.floor(now / 260) + wm.ph) % 3];
-      var wy = ((wm.y - scroll * 0.4) % H + H) % H;
-      bctx.drawImage(img, wm.x, Math.round(wy));
+      bctx.drawImage(img, wm.x, Math.round(((wm.y - scroll * 0.4) % H + H) % H));
     }
 
     if (index >= 3) {
       for (i = 0; i < crystals.length; i++) {
         var cr = crystals[i];
         img = CRYSTAL.frames[(Math.floor(now / 220) + cr.ph) % 4];
-        var cy = ((cr.y - scroll * 0.4) % H + H) % H;
-        bctx.drawImage(img, cr.x, Math.round(cy), img.width * 2, img.height * 2);
+        bctx.drawImage(img, cr.x, Math.round(((cr.y - scroll * 0.4) % H + H) % H), img.width * 2, img.height * 2);
       }
     }
 
+    drawTiled(layers.wall, scroll * 0.8);
+    drawZoneProps(now, index, scroll);
+    bctx.drawImage(layers.ceiling, 0, 0);
+
+    bctx.globalAlpha = 1;
+  }
+
+  function render(now) {
+    var index = indexFor(s.shown);
+    if (index !== s.zone) {
+      if (s.zone >= 0) { s.prev = s.zone; s.blend = 1; }
+      s.zone = index;
+    }
+
+    var scroll = reduce ? 0 : s.shown / MAX_DEPTH * 900;
+
+    bctx.fillStyle = "#060504";
+    bctx.fillRect(0, 0, W, H);
+
+    paintCave(index, 1, now, scroll);
+    if (s.blend > 0 && s.prev >= 0 && s.prev !== index) {
+      paintCave(s.prev, s.blend, now, scroll);
+    }
+
     drawLadder(scroll * 0.8);
-    drawLamp(now, zone.glow, s.shown);
+    drawLamp(now, ZONES[index].glow, s.shown);
 
     if (!reduce) {
       dripTimer -= 16;
@@ -805,67 +565,55 @@ window.Art = (function () {
         drips.push({ x: Math.round(W * 0.08) + Math.floor(Math.random() * Math.round(W * 0.84)), y: Math.round(H * 0.2), age: 0 });
         if (drips.length > 8) { drips.shift(); }
       }
-      for (i = drips.length - 1; i >= 0; i--) {
+      for (var i = drips.length - 1; i >= 0; i--) {
         var d = drips[i];
         d.age += 16;
         d.y += 1.1;
-        img = DRIP.frames[Math.min(2, Math.floor(d.age / 140))];
+        var img = DRIP.frames[Math.min(2, Math.floor(d.age / 140))];
         bctx.drawImage(img, d.x, Math.round(d.y));
         if (d.y > H) { drips.splice(i, 1); }
       }
     }
 
-    for (i = 0; i < motes.length; i++) {
-      var m = motes[i];
+    var j;
+    for (j = 0; j < motes.length; j++) {
+      var m = motes[j];
       if (!reduce) {
         m.y += m.sp * 0.4;
         if (m.y > H) { m.y = 0; m.x = Math.floor(Math.random() * W); }
       }
-      img = DUST.frames[(Math.floor(now / 300) + m.ph) % 4];
+      var mote = DUST.frames[(Math.floor(now / 300) + m.ph) % 4];
       bctx.globalAlpha = 0.65;
-      bctx.drawImage(img, m.x, Math.round(m.y));
+      bctx.drawImage(mote, m.x, Math.round(m.y));
       bctx.globalAlpha = 1;
     }
 
     drawNewt(now);
 
-    drawTiled(layers.wall, scroll * 0.8);
-    drawZoneProps(now, index, scroll);
-    bctx.drawImage(layers.ceiling, 0, 0);
-
     var vignette = bctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.7);
     vignette.addColorStop(0, "rgba(0,0,0,0)");
-    vignette.addColorStop(1, "rgba(0,0,0,0.62)");
+    vignette.addColorStop(1, "rgba(0,0,0,0.6)");
     bctx.fillStyle = vignette;
     bctx.fillRect(0, 0, W, H);
 
-    if (s.wipe > 0) {
-      bctx.fillStyle = "rgba(0,0,0," + (s.wipe * 0.85).toFixed(3) + ")";
-      bctx.fillRect(0, 0, W, H);
-    }
-
     if (s.flash > 0) {
-      bctx.fillStyle = "rgba(255,236,180," + (s.flash * 0.45).toFixed(3) + ")";
+      bctx.fillStyle = "rgba(255,236,180," + (s.flash * 0.4).toFixed(3) + ")";
       bctx.fillRect(0, 0, W, H);
     }
   }
 
   function blit() {
-    var cw = view.width;
-    var ch = view.height;
-    var scaleFactor = Math.max(cw / W, ch / H);
-    var dw = Math.round(W * scaleFactor);
-    var dh = Math.round(H * scaleFactor);
-    var dx = Math.round((cw - dw) / 2);
-    var dy = Math.round((ch - dh) / 2);
+    var k = view.width / W;
+    var dx = 0;
+    var dy = 0;
     if (s.shake > 0 && !reduce) {
-      dx += Math.round((Math.random() - 0.5) * 3);
-      dy += Math.round((Math.random() - 0.5) * 3);
+      dx = Math.round((Math.random() - 0.5) * 2) * Math.round(k);
+      dy = Math.round((Math.random() - 0.5) * 2) * Math.round(k);
     }
     viewCtx.imageSmoothingEnabled = false;
     viewCtx.fillStyle = "#060504";
-    viewCtx.fillRect(0, 0, cw, ch);
-    viewCtx.drawImage(buf, dx, dy, dw, dh);
+    viewCtx.fillRect(0, 0, view.width, view.height);
+    viewCtx.drawImage(buf, dx, dy, view.width, view.height);
   }
 
   function loop(now) {
@@ -873,13 +621,20 @@ window.Art = (function () {
     var dt = Math.min(60, now - s.t);
     s.t = now;
 
-    s.shown += (s.depth - s.shown) * Math.min(1, dt / 160);
-    if (Math.abs(s.depth - s.shown) < 0.4) { s.shown = s.depth; }
+    if (cam.on) {
+      var p = Math.min(1, (now - cam.start) / cam.dur);
+      var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      s.shown = cam.from + (cam.to - cam.from) * e;
+      if (p >= 1) { cam.on = false; s.shown = cam.to; }
+    } else {
+      s.shown += (s.depth - s.shown) * Math.min(1, dt / 180);
+      if (Math.abs(s.depth - s.shown) < 0.4) { s.shown = s.depth; }
+    }
 
     if (s.mood !== "idle" && now > s.moodEnd) { s.mood = "idle"; }
     if (s.flash > 0) { s.flash = Math.max(0, s.flash - dt / 260); }
     if (s.shake > 0) { s.shake = Math.max(0, s.shake - dt); }
-    if (s.wipe > 0) { s.wipe = Math.max(0, s.wipe - dt / 420); }
+    if (s.blend > 0) { s.blend = Math.max(0, s.blend - dt / 620); }
 
     if (now > s.nextBlink && now > s.blinkEnd && s.mood === "idle") {
       s.blinkEnd = now + 170;
@@ -891,25 +646,33 @@ window.Art = (function () {
     requestAnimationFrame(loop);
   }
 
+  /* Integer scale: every art pixel is exactly k screen pixels, so nothing blurs. */
   function resize() {
-    s.primed = false;
-    var dpr = Math.min(2, window.devicePixelRatio || 1);
-    view.width = Math.floor(window.innerWidth * dpr);
-    view.height = Math.floor(window.innerHeight * dpr);
+    var cw = window.innerWidth;
+    var ch = window.innerHeight;
+    var k = Math.floor(cw / 300);
+    k = Math.max(2, Math.min(6, k));
+    W = Math.floor(cw / k);
+    H = Math.floor(ch / k);
+
+    view.width = W * k;
+    view.height = H * k;
+    view.style.width = (W * k) + "px";
+    view.style.height = (H * k) + "px";
+    view.style.left = Math.floor((cw - W * k) / 2) + "px";
     viewCtx = view.getContext("2d");
     viewCtx.imageSmoothingEnabled = false;
-
-    var phone = window.innerWidth < 720;
-    W = Math.max(150, Math.min(400, Math.round(window.innerWidth / (phone ? 2.4 : 3.6))));
-    H = Math.max(150, Math.min(760, Math.round(W * (view.height / view.width))));
 
     buf.width = W;
     buf.height = H;
     bctx = buf.getContext("2d");
     bctx.imageSmoothingEnabled = false;
 
-    layers.zone = -1;
+    buildLayers();
     seedScene();
+    s.prev = -1;
+    s.blend = 0;
+    s.zone = -1;
   }
 
   function init(element) {
@@ -922,7 +685,23 @@ window.Art = (function () {
   }
 
   function setDepth(metres) {
-    s.depth = Math.max(0, Math.min(7000, metres));
+    s.depth = Math.max(0, Math.min(MAX_DEPTH, metres));
+    s.shown = s.depth;
+    cam.on = false;
+  }
+
+  /* Camera travels down to the new depth, the way the dive should read. */
+  function descendTo(metres, ms) {
+    var target = Math.max(0, Math.min(MAX_DEPTH, metres));
+    if (reduce) { setDepth(target); return; }
+    cam.from = s.shown;
+    cam.to = target;
+    cam.start = performance.now();
+    cam.dur = ms || 1500;
+    cam.on = true;
+    s.depth = target;
+    s.mood = "fall";
+    s.moodEnd = performance.now() + cam.dur;
   }
 
   function mood(name) {
@@ -932,7 +711,7 @@ window.Art = (function () {
 
   function hit(strong) {
     s.flash = 1;
-    if (strong) { s.shake = 260; }
+    if (strong) { s.shake = 220; }
     mood("cheer");
   }
 
@@ -941,15 +720,17 @@ window.Art = (function () {
     s.shown = 0;
     s.flash = 0;
     s.shake = 0;
-    s.wipe = 0;
+    s.blend = 0;
     s.zone = -1;
-    s.primed = false;
+    s.prev = -1;
+    cam.on = false;
     mood("idle");
   }
 
   return {
     init: init,
     setDepth: setDepth,
+    descendTo: descendTo,
     mood: mood,
     hit: hit,
     reset: reset,

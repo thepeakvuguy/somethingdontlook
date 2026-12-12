@@ -12,7 +12,6 @@
   };
 
   var METRES_PER_POINT = 10;
-  var PREVIEW_MS = 3000;
   var ANSWER_MS = 25000;
   var FUSE_BLOCKS = 22;
   var STORE_KEY = "quirk.dive.v1";
@@ -29,7 +28,7 @@
     end: $("screen-end")
   };
 
-  var run = { index: 0, points: 0, results: [], phase: "idle", raf: 0 };
+  var run = { index: 0, points: 0, results: [], phase: "idle", raf: 0, timeout: 0 };
   var fuseBlocks = [];
   var lastZone = "";
   var countTimer = 0;
@@ -49,14 +48,16 @@
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, " ")
       .trim()
-      .replace(/\s+/g, " ")
-      .replace(/^the /, "");
+      .replace(/\s+/g, " ");
   }
 
+  /* Accept "the godfather", "godfather" and "The Godfather" for the same key. */
   function tierFor(question, raw) {
     var key = norm(raw);
     if (!key) { return null; }
     var id = question.answers[key];
+    if (!id && key.slice(0, 4) === "the ") { id = question.answers[key.slice(4)]; }
+    if (!id) { id = question.answers["the " + key]; }
     if (!id) { return null; }
     return { id: id, tier: TIERS[id] };
   }
@@ -103,36 +104,44 @@
     $("fuse").classList.toggle("hot", left < 0.25);
   }
 
+  /* Wall-clock deadline, so the clock stays honest when the tab loses focus.
+     requestAnimationFrame only paints the fuse. */
   function countdown(ms, done) {
     var start = performance.now();
     cancelAnimationFrame(run.raf);
+    window.clearTimeout(run.timeout);
+
     function tick(now) {
       var t = Math.min((now - start) / ms, 1);
       setFuse(1 - t);
-      if (t < 1) {
-        run.raf = requestAnimationFrame(tick);
-      } else {
-        done();
-      }
+      if (t < 1) { run.raf = requestAnimationFrame(tick); }
     }
     run.raf = requestAnimationFrame(tick);
+
+    run.timeout = window.setTimeout(function () {
+      cancelAnimationFrame(run.raf);
+      setFuse(0);
+      done();
+    }, ms);
   }
 
   /* ---------- round ---------- */
 
   function start() {
     cancelAnimationFrame(run.raf);
+    window.clearTimeout(run.timeout);
     window.clearInterval(countTimer);
-    run = { index: 0, points: 0, results: [], phase: "idle", raf: 0 };
+    run = { index: 0, points: 0, results: [], phase: "idle", raf: 0, timeout: 0 };
     lastZone = "";
     if (window.Art) { window.Art.reset(); }
     show("dive");
     ask();
   }
 
+  /* One clock: it only runs while the field is open. No separate preview time. */
   function ask() {
     var question = QUESTIONS[run.index];
-    run.phase = "preview";
+    run.phase = "typing";
 
     $("qcount").textContent = "Question " + (run.index + 1) + "/" + QUESTIONS.length;
     $("question").textContent = question.q;
@@ -140,45 +149,57 @@
     $("depth-now").textContent = metres(depthOf(run.points));
     noteZone(depthOf(run.points));
     $("answer").value = "";
-    $("answer").disabled = true;
-    $("btn-submit").disabled = true;
-    $("btn-next").textContent = run.index === QUESTIONS.length - 1 ? "See result" : "Next";
+    $("answer").disabled = false;
+    $("btn-submit").disabled = false;
+    $("btn-next").textContent = run.index === QUESTIONS.length - 1 ? "Surface" : "Descend";
     $("answer-form").classList.remove("hidden");
     $("reveal").classList.add("hidden");
     setFuse(1);
-    if (window.Art) {
-      window.Art.setDepth(depthOf(run.points));
-      window.Art.mood("idle");
-    }
+    if (window.Art) { window.Art.mood("idle"); }
 
-    countdown(PREVIEW_MS, openTyping);
-  }
-
-  function openTyping() {
-    run.phase = "typing";
-    $("answer").disabled = false;
-    $("btn-submit").disabled = false;
     $("answer").focus();
     countdown(ANSWER_MS, function () {
-      if (run.phase === "typing") { submit(); }
+      if (run.phase === "typing") { finishQuestion("timeout", $("answer").value.trim()); }
     });
+  }
+
+  function refuse(text) {
+    $("hint").textContent = "\u201c" + text + "\u201d is not in the answer list. Try another answer. The clock keeps running.";
+    $("hint").classList.add("warn");
+    window.setTimeout(function () { $("hint").classList.remove("warn"); }, 900);
   }
 
   function submit() {
     if (run.phase !== "typing") { return; }
-    run.phase = "reveal";
-    cancelAnimationFrame(run.raf);
-    setFuse(0);
-
     var question = QUESTIONS[run.index];
     var raw = $("answer").value.trim();
+    if (!raw) { return; }
+
     var hit = tierFor(question, raw);
+    if (!hit) {
+      refuse(raw);
+      $("answer").select();
+      return;
+    }
+    finishQuestion("answer", raw, hit);
+  }
+
+  function finishQuestion(reason, raw, hit) {
+    if (run.phase !== "typing") { return; }
+    run.phase = "reveal";
+    cancelAnimationFrame(run.raf);
+    window.clearTimeout(run.timeout);
+    setFuse(0);
+    $("hint").classList.remove("warn");
+
+    var question = QUESTIONS[run.index];
+    var answer = raw || "";
     var points = hit ? hit.tier.points : 0;
 
     run.points += points;
     run.results.push({
       question: question.q,
-      answer: raw,
+      answer: answer,
       tier: hit ? hit.id : null,
       points: points
     });
@@ -187,32 +208,30 @@
     $("btn-submit").disabled = true;
     $("answer-form").classList.add("hidden");
     $("reveal").classList.remove("hidden");
-    $("depth-now").textContent = metres(depthOf(run.points));
-    noteZone(depthOf(run.points));
+    $("hint").textContent = question.hint || "";
 
     var stamp = $("reveal-tier");
     stamp.className = "stamp";
 
     if (hit) {
       stamp.classList.add(hit.tier.css);
-      stamp.textContent = hit.tier.name + " · " + points + " pts";
-      $("reveal-line").textContent = "\u201c" + raw + "\u201d counts. " + metres(depthOf(points)) + " deeper. " + zoneFor(depthOf(run.points)).note;
+      stamp.textContent = hit.tier.name + " · " + points + " pts · +" + metres(depthOf(points));
+      $("reveal-line").textContent = "\u201c" + answer + "\u201d counts. " + zoneFor(depthOf(run.points)).note;
       if (window.Art) {
-        window.Art.setDepth(depthOf(run.points));
+        window.Art.descendTo(depthOf(run.points), 1600);
         window.Art.hit(hit.id === "quirk");
       }
-    } else if (!raw) {
-      stamp.classList.add("tier-miss");
-      stamp.textContent = "Out of time · 0 pts";
-      $("reveal-line").textContent = "No answer. The cave stays as dark as it was.";
-      if (window.Art) { window.Art.mood("sad"); }
     } else {
       stamp.classList.add("tier-miss");
-      stamp.textContent = "Not in the list · 0 pts";
-      $("reveal-line").textContent = "\u201c" + raw + "\u201d is not one we know. Valid answers can be missing.";
+      stamp.textContent = reason === "timeout" ? "Out of time · 0 pts" : "No answer · 0 pts";
+      $("reveal-line").textContent = reason === "timeout"
+        ? "The clock ran out. You stay where you are."
+        : "No answer given. You stay where you are.";
       if (window.Art) { window.Art.mood("sad"); }
     }
 
+    $("depth-now").textContent = metres(depthOf(run.points));
+    noteZone(depthOf(run.points));
     $("btn-next").focus();
   }
 
@@ -341,10 +360,6 @@
     }
   }
 
-  function clearRun() {
-    try { localStorage.removeItem(STORE_KEY); } catch (error) { /* ignore */ }
-  }
-
   /* ---------- boot ---------- */
 
   function boot() {
@@ -368,10 +383,6 @@
     $("btn-start").addEventListener("click", start);
     $("btn-next").addEventListener("click", next);
     $("btn-share").addEventListener("click", copyShare);
-    $("btn-reset").addEventListener("click", function () {
-      clearRun();
-      start();
-    });
 
     $("answer-form").addEventListener("submit", function (event) {
       event.preventDefault();

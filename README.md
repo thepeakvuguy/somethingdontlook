@@ -1,91 +1,74 @@
 # QUIRK
 
-Name the answer nobody else gives. `quir.k.vu`
+A daily guessing game in a pixel cave. Name the answer nobody else gives.
 
-A daily guessing game. Three questions, one answer each. Rare answers score more, and every point is 10 metres down a cave.
+Live at <https://quir.k.vu>.
 
-## Play
+## How a dive works
 
-Open `index.html`, or run a local server from this folder:
+- Seven questions a day, the same questions for everyone.
+- One answer per question, typed in under 25 seconds. The clock starts when the field appears.
+- Every answer in the list has a tier: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100.
+- One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.
+- Your depth carries over between questions, and the cave changes with it.
+- An answer that is not in the list does not count and does not cost points. The clock keeps running.
+- The dive ends after the seventh question. One dive a day is saved in `localStorage`.
 
-```sh
-python3 -m http.server 3000
-```
+## Matched from Krillion
 
-Then open <http://localhost:3000>.
+| Rule | QUIRK |
+| --- | --- |
+| 7 questions | Same |
+| 25 seconds per question | Same, as one clock (no separate preview) |
+| 10 m per point, 7,000 m maximum | Same |
+| Depth carries over | Same |
+| Unknown answer asks for a retry | Same |
+| Six tiers, 10 / 15 / 30 / 60 / 85 / 100 | Same point values |
+| End card with depth and answer list | Same |
+| One-tap share | Same (text and tier names, not emoji squares) |
+| Cave zones that change with depth | Same idea, our own zone names |
+
+## Not matched
+
+- The 3 second preview time. The user asked for one timer, so a question gets 25 seconds total.
+- Three free games a day, accounts, streaks, archives, packs, party mode and 22 languages. Not built.
 
 ## Files
 
-| File | What it does |
-|---|---|
-| `index.html` | the three screens and the cave canvas |
-| `style.css` | pixel theme, card, fuse, phone sizes |
-| `art.js` | sprite frames, cave layers, animation loop |
-| `game.js` | preview, timer, answer match, score, save |
-| `data.js` | questions, answers, tiers |
-| `CNAME` | the custom domain for GitHub Pages |
-
-## Rules
-
-- 3 questions. 3 seconds to read, 25 seconds to type.
-- One answer per question. No multiple choice.
-- Six tiers: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100 points.
-- 10 metres per point.
-- One dive a day, saved in the browser.
-
-## The look
-
-- **Fonts:** Press Start 2P for the wordmark, the depth and the tier stamps. Pixelify Sans for questions and body text. Both load from Google Fonts. If the network blocks them, the page falls back to Courier New and Trebuchet MS.
-- **Sprites:** every creature and prop is drawn in `art.js` as a grid of letters plus a palette. Each has its own hand-drawn frames, played on a fixed clock. Nothing is rotated or stretched to fake motion.
-  - newt: idle 4, blink 2, fall 3, sad 2, cheer 4
-  - lantern: 4
-  - glowworm: 3
-  - water drip: 3
-  - dust mote: 4
-  - crystal: 4
-- **Cave:** the ceiling is fixed, the walls scroll past, and the rock face behind moves slower.
-- **Reduced motion:** `prefers-reduced-motion` stops the particles, the scroll and the camera shake.
+- `index.html` — three screens: start, dive, end.
+- `style.css` — pixel UI on a 4 px grid.
+- `art.js` — cave renderer. Integer scale: `k = floor(width / 300)` clamped to 2–6, so one art pixel is k screen pixels. Crossfades the zone palette while the camera descends.
+- `data.js` — seven questions and their tiered answers.
+- `game.js` — flow, one 25 second timer, matching, day lock, share.
 
 ## Zones
 
-The palette, the rock and the props hold for the whole zone and change only when you cross a boundary. All of it lives in one table, `ZONES` in `art.js`.
+| Depth | Zone | Colour |
+| --- | --- | --- |
+| 0 m | the entrance | warm brown |
+| 300 m | the moss passage | green |
+| 1,000 m | the dark zone | blue black |
+| 2,500 m | the crystal gallery | violet |
+| 4,500 m | the rift | red orange |
 
-| Depth | Zone | Background |
-|---|---|---|
-| 0-100 m | the entrance | warm brown rock, timber supports |
-| 100-300 m | the moss passage | green light, hanging vines, shallow water |
-| 300-1000 m | the dark zone | cold blue rock, old webs |
-| 1000-2500 m | the crystal gallery | purple walls, crystal clusters |
-| 2500 m and deeper | the rift | red rock, lava seams |
+The palette crossfades as the camera passes a threshold. There is no black wipe.
 
-## Add a question
+## Run it
 
-Open `data.js` and add an object to `questions`:
+There is no build. Serve the folder:
 
-```js
-{
-  q: "Name a fruit.",
-  hint: "Any fruit will do.",
-  answers: {
-    apple: "grit",
-    rambutan: "quirk"
-  }
-}
+```
+python3 -m http.server 3000
 ```
 
-Keys are lower case, with no accents and no punctuation. The value is a tier id. All questions in the file are used in one dive.
+Open <http://localhost:3000>.
 
-## Host on GitHub Pages
+## Hosting
 
-1. Push these files to the repo, branch `main`.
-2. Settings → Pages → Source: `main`, folder `/ (root)`.
-3. Settings → Pages → Custom domain: `quir.k.vu`, then tick **Enforce HTTPS**.
-4. At afraid.org, add a **CNAME** record for `quir` that points to `<your-user>.github.io`.
+GitHub Pages from the `main` branch. `CNAME` points to `quir.k.vu`.
 
-The site also answers on `<your-user>.github.io/<repo>/` before the domain is set. Asset paths are relative, so both addresses work.
+Asset links carry `?v=N`. Raise N in `index.html` after a change so browsers fetch the new files.
 
-## Prototype notes
+## Test answers
 
-- One set of three questions. No date logic yet, so the same dive appears every day.
-- The end screen has a "Replay today's dive" link. Remove it before a public launch.
-- No accounts, no server, no leaderboard. GitHub Pages is static only.
+`bismuth` (Gold), `twilight imperium` (Quirk), `comoros` (Quirk), `iron` (Grit), `the godfather` (Grit), `hurdy gurdy` (Quirk).
