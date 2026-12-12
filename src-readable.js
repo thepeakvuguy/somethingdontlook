@@ -867,6 +867,7 @@ window.Art = (function () {
     mood: mood,
     hit: hit,
     reset: reset,
+    quality: function () { return quality; },
     zoneAt: zoneFor
   };
 })();
