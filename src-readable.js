@@ -591,7 +591,7 @@ window.Art = (function () {
       viewCtx.drawImage(img, wm.x, Math.round(((wm.y - scroll * 0.4) % H + H) % H));
     }
 
-    if (index >= 3) {
+    if (index === 3) {
       for (i = 0; i < crystals.length; i++) {
         var cr = crystals[i];
         img = CRYSTAL.frames[(Math.floor(now / 220) + cr.ph) % 4];
