@@ -17,20 +17,20 @@ Live at <https://quir.k.vu>.
 ## Files
 
 - `index.html` — all markup, all CSS, the font faces and the preloads. One file, so the first paint needs no extra request.
-- `app.js` — one minified bundle: cave art, the question data and the game flow, in that order. Built from `art.js`, `data.js` and `game.js`.
+- `app.js` — one minified ES5 bundle: cave art, the question data and the game flow, in that order. This is the only script the page loads.
 - `fonts/ps2p.woff2` — Press Start 2P, cut down to the characters the UI uses (2.4 KB).
 - `fonts/pixelify.woff2` — Pixelify Sans variable font, 400 to 700 (12 KB).
 - `sw.js` — cache worker for repeat visits. It registers after the first finished dive, never during one.
-- `art.js`, `data.js`, `game.js` — the readable sources for `app.js`. Not loaded by the page.
-- `style.css` — the old stylesheet. The live CSS is inline in `index.html`, so edit it there.
 
-## Build
+## Editing app.js
 
-`app.js` is generated. After a change to `art.js`, `data.js` or `game.js`:
+The readable sources are not in the repository. `app.js` ships minified.
 
 ```
-cat art.js data.js game.js > /tmp/quirk.js
+npx terser app.js --format beautify -o /tmp/quirk.js
+# edit /tmp/quirk.js
 npx terser /tmp/quirk.js -c -m --comments false -o app.js
+node --check app.js
 ```
 
 Then raise the version in `index.html` (fonts and script), in `sw.js` (cache name and asset URLs) and in the `CACHE` constant.
@@ -48,8 +48,24 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 29.6 KB raw, 10.5 KB gzip.
+- `app.js` is minified: 29.9 KB raw, 10.5 KB gzip.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
+
+## iPhone / Safari details
+
+- The canvas is one buffer at art size, scaled by CSS. Three things keep it sharp on iOS:
+  the canvas element never gets a CSS transform (Safari drops `image-rendering: pixelated`
+  under a transform), the shake moves the drawing inside the canvas, and the context asks for
+  `alpha: false` so the layer is opaque.
+- The start button is disabled in the HTML and enabled when the script boots. On a slow
+  first visit it cannot look ready while it does nothing.
+- Safari 15 has no `overscroll-behavior`. A passive touch guard stops the downward drag at
+  the top of the page, which is the gesture that triggers pull-to-refresh.
+- The answer field is 20px (iOS does not zoom on focus) and turns off autocapitalise,
+  autocorrect and spellcheck.
+- `touch-action: manipulation`, `-webkit-tap-highlight-color: transparent` and
+  `user-select: none` (text stays selectable in the field) stop double-tap zoom and
+  long-press selection without changing play.
 
 Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after a change.
 
