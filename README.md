@@ -10,10 +10,12 @@ Live at <https://quir.k.vu>.
 - One answer per question, typed in under 25 seconds. The clock starts when the field appears.
 - Every answer in the list has a tier: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100.
 - One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.
-- Your depth carries over between questions, and the cave changes with it.
+- Your depth carries over between questions, and the cave changes with it. The palette does not snap at a boundary: over the 100 m before and after 300, 1,000, 2,500 and 4,500 m, the panel, text, accent and button colours interpolate and the rock, moss, fungi and crystal weights cross-fade. The zone name and theme colour change at the midpoint of the blend.
 - An answer that is not in the list does not count and does not cost points. The clock keeps running.
 - The dive ends after the seventh question. The end card and the reload card both have a Replay button. A replay starts again at question one with a fresh clock. It is practice: the saved result is the best of the day, so a weaker replay does not replace it.
 - One dive a day is saved in `localStorage`. If storage is blocked or full, the dive still plays and the end screen says the result is not saved. A saved dive is checked before it is shown. One tab claims the local day while a dive is open; a second tab is told to finish the dive there.
+- A pass skips a question with no points and no penalty: the Pass button, Enter three times on an empty field, or the word `pass` in the field. The clock stops, the answer is shown in one line, and the dive moves on. A pass cannot submit a typed answer by accident; the triple-Enter gesture only arms on an empty field.
+- Unlimited mode has no day lock and no one-dive limit. It keeps its own best in `quirk.unlimited.v1`, apart from the daily result in `quirk.dive.v1`; a daily result is never overwritten by an unlimited run. The header shows an `Unlimited` tag and the end card is headed `Unlimited run`.
 - After a finished dive, the cached shell and bank can finish another dive with the network off. A reload offline keeps the saved result and the day lock.
 - A manual reload in a dive resumes at the question it interrupted. Finished answers and depth are kept; the interrupted question starts again.
 - The day changes at local midnight, not UTC. A dive already running keeps its seven questions to the end.
@@ -55,13 +57,13 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - Fonts are self-hosted, subset and preloaded. No request to Google.
 - CSS is inline. The document needs no stylesheet round trip.
 - One deferred shell script at first paint, one background bank request after it, one origin.
-- The cave is baked once per size into two offscreen canvases, back and front, each the full world height: 152 × 4,500 on a 320 px screen (about 5.5 MB for the pair) and 324 × 4,500 on a 1312 px screen (about 11.7 MB for the pair). Each frame copies one viewport slice from each (152 × 284 at 320, 324 × 178 at 1312) and CSS scales the visible canvas by a whole number. The scene is continuous and cheap.
+- The cave is baked once per size into six offscreen tiles of 1,150 art px (6,900 px tall in all), so old-iOS canvas limits are never hit. A 320 px screen bakes 152 px wide (about 6.3 MB for the six tiles), a 1312 px screen 324 px wide (about 13.4 MB). Each frame copies one viewport slice from the tile in view, and CSS scales the visible canvas by a whole number. The scene is continuous and cheap.
 - The vignette, the rock, the daylight and the warm glows are baked once per size. No gradients are made per frame.
 - Cave props (portal, ladders, timber brackets, moss, fungi, crystals, lava falls, rift walls) are painted into the two layers once per size. The loop only moves the depth slice, the lamp, motes, drips and glints.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the baked scene; only a width change rebakes.
-- `index.html` is 20.6 KB raw and 6.0 KB gzip; the button is ready from the HTML, so the document alone is 6.0 KB on the wire before Start can be tapped. `app.js` is 41.0 KB raw and 14.0 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 70.2 KB raw or 28.6 KB gzip; the bank is requested after the first paint. A full visit weighs about 164.6 KB raw and 72.2 KB compressed (72.2 KB on the wire).
+- `index.html` is 23.6 KB raw and 6.6 KB gzip; the button is ready from the HTML, so the document alone is 6.6 KB on the wire before Start can be tapped. `app.js` is 57.7 KB raw and 19.8 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 34.2 KB gzip; the bank is requested after the first paint. A full visit weighs about 184 KB raw and 78.7 KB compressed (78.7 KB on the wire). The v68 art was 14.0 KB gzip of app.js; the new art, blending, modes and pass add 5.6 KB gzip, of which the art is about 5 KB.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
@@ -125,17 +127,17 @@ Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after 
 
 The lowest ratio in each zone is the placeholder on the input. All zone text pairs pass AA. The fixed tier stamps sit outside the palette: Grit is 5.82, Shale 6.85, Quartz 13.68, Silver 12.21, Gold 10.12, Quirk 8.12, and the out-of-time stamp is 6.58. Every pair passes AA; the lowest is the Grit stamp at 5.82.
 
-The palette switches as the camera passes a threshold. The cave itself never fades, snaps back or loops. At 480 px and below the HUD shortens the question count and the zone name so the depth stays readable.
+The palette and the cave features blend over 200 m at each boundary, 100 m before and 100 m after, so a zone arrives gradually. The cave itself never snaps back or loops. The worst text contrast during any blend is 7.02 (the placeholder on the input at 4,400 m), so every pair stays above AA through the blend. At 480 px and below the HUD shortens the question count and the zone name, and in unlimited mode it shows only the `Unlimited` word, so the depth stays readable.
 
 ## The cave
 
-One baked scene, 4,500 art px tall, is 9,000 m of cave at `PX_PER_M = 0.5`. A 1,000 m dive moves the camera 500 art px through the same rock, so the entrance, shaft, crystal gallery and rift are places on one map, not slides.
+One baked world, 6,900 art px tall, is 9,200 m of cave at `PX_PER_M = 0.75` (a 7,000 m dive uses 5,250 px). A 1,000 m dive moves the camera 750 art px through the same rock, so the entrance, shaft, crystal gallery and rift are places on one map, not slides.
 
-- **Entrance:** daylight, a timber portal, rails, a cart and a lamp at the mouth.
-- **Shaft:** layered rock walls, stalactites hanging and stalagmites rising, wall ladders, timber brackets with lanterns, a broken support below 3,800 m.
+- **Entrance:** daylight, a full timber portal with braces, rails, a cart and a lamp at the mouth.
+- **Shaft:** stacked rock plates on the near and far walls with lit tops and dark bases, big boulders, layered ledges, wall ladders, square-set timber frames with iron straps and hanging lanterns, and a broken support below 3,800 m.
 - **Moss passage:** green vines and moss on the lower walls.
 - **Dark zone:** glowing blue fungi and the first deep drop.
-- **Crystal gallery:** violet clusters with animated glints.
+- **Crystal gallery:** large violet prisms in front of the timber, with a bright tip and a dark base.
 - **Rift:** the walls pull back, lava falls run down the rock, and the dive ends in a lava river with black banks.
 
 ## Run it

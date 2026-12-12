@@ -7,12 +7,12 @@
 <meta name="description" content="QUIRK is a free daily guessing game. Seven questions, 25 seconds to answer each one, and the rarest answer wins.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b0908'/%3E%3Crect x='3' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='11' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='2' y='4' width='12' height='8' fill='%23f2b544'/%3E%3Crect x='4' y='6' width='8' height='4' fill='%23ffe9a8'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%237a4a12'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%237a4a12'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#1e150e">
-<link rel="preload" href="./fonts/ps2p.woff2?v=68" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="./fonts/pixelify.woff2?v=68" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/ps2p.woff2?v=72" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/pixelify.woff2?v=72" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face {
   font-family: "Press Start 2P";
-  src: url("./fonts/ps2p.woff2?v=68") format("woff2");
+  src: url("./fonts/ps2p.woff2?v=72") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -20,7 +20,7 @@
 
 @font-face {
   font-family: "Pixelify Sans";
-  src: url("./fonts/pixelify.woff2?v=68") format("woff2");
+  src: url("./fonts/pixelify.woff2?v=72") format("woff2");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -231,16 +231,25 @@ body {
   padding: 24px 16px 48px;
 }
 
+/* The top bar and the question card are one design: same fill, border,
+   inset edge and drop shadow. */
+.top, .card, .start, #screen-end {
+  border: 4px solid #000;
+  background: var(--panel, #1e150e);
+  box-shadow: inset 0 4px 0 var(--line), inset 0 -4px 0 #000, 0 8px 0 rgba(0, 0, 0, .6);
+}
+
 .top {
-  background: var(--panel);
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  padding: 12px 16px;
   margin-bottom: 24px;
 }
 
 .brand {
+  flex: 0 0 auto;
   font-family: var(--pixel);
   font-size: 16px;
   letter-spacing: .12em;
@@ -249,6 +258,11 @@ body {
 }
 
 .meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
   font-family: var(--pixel);
   font-size: 8px;
   letter-spacing: .16em;
@@ -256,11 +270,50 @@ body {
   text-shadow: 0 2px 0 rgba(0, 0, 0, .9);
 }
 
+#dive-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.mode-tag {
+  display: none;
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+body.is-free .mode-tag { display: inline; }
+
 .hidden { display: none !important; }
 
 /* ---------------- start ---------------- */
 
-.start { padding-top: 32px; background: var(--panel); }
+.start { padding: 28px 20px 26px; }
+
+/* Mode switch. The active pill uses the zone accent, so it follows the cave. */
+.modes {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.mode-btn {
+  flex: 1 1 0;
+  padding: 12px 8px;
+  border: 4px solid #000;
+  background: var(--input);
+  color: var(--dim);
+  font-family: var(--pixel);
+  font-size: 8px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .4), inset 0 4px 0 var(--line);
+}
+
+.mode-btn.is-on {
+  background: var(--accent);
+  color: var(--btn-ink);
+  box-shadow: inset 0 4px 0 rgba(255, 255, 255, .35), inset 0 -4px 0 rgba(0, 0, 0, .22);
+}
+
+.mode-btn:focus-visible { outline: 4px solid var(--accent-2); outline-offset: 2px; }
 
 .eyebrow {
   margin: 0 0 12px;
@@ -351,7 +404,7 @@ body {
 
 .btn:focus-visible { outline: 4px solid var(--accent-2); outline-offset: 4px; }
 
-.start .btn { width: 100%; }
+.start .btn { width: 100%; margin-top: 16px; }
 
 .fine.warn { margin-top: 12px; color: var(--warn); }
 .fine {
@@ -495,6 +548,16 @@ body {
 
 #answer-form .btn { flex: 0 0 auto; padding: 16px 24px; }
 
+/* Pass is the quiet twin of Submit: same size, less weight. */
+#btn-pass {
+  background: var(--input);
+  color: var(--ink);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .5), inset 0 4px 0 var(--line), 0 4px 0 #000;
+}
+
+#btn-pass:hover { background: var(--disabled); }
+#btn-pass:active { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .5), inset 0 4px 0 var(--line), 0 0 0 #000; }
+
 /* ---------------- reveal ---------------- */
 
 .reveal { margin-top: 20px; }
@@ -522,6 +585,7 @@ body {
 .stamp.tier-gold { background: var(--gold); }
 .stamp.tier-quirk { background: var(--pink); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), 0 4px 0 #000, 0 0 28px rgba(255, 127, 208, .55); }
 .stamp.tier-miss { background: #5b4e3d; color: #f2e7d0; }
+.stamp.tier-pass { background: #6b5a44; color: #fff3dc; }
 
 @keyframes slam {
   0% { transform: translateY(-16px) scale(1.15); }
@@ -538,7 +602,7 @@ body {
 
 /* ---------------- end ---------------- */
 
-#screen-end { padding-top: 32px; background: var(--panel); }
+#screen-end { padding: 28px 20px 26px; }
 
 .depth {
   margin: 0;
@@ -620,6 +684,20 @@ body {
   font-size: 12px;
 }
 
+#btn-other {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin: 12px 0 0;
+  background: var(--input);
+  color: var(--ink);
+  font-size: 8px;
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .5), inset 0 4px 0 var(--line), 0 4px 0 #000;
+}
+
+#btn-other:hover { background: var(--disabled); }
+#btn-other:active { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .5), inset 0 4px 0 var(--line), 0 0 0 #000; }
+
 /* ---------------- phone ---------------- */
 
 @media (max-width: 480px) {
@@ -627,7 +705,12 @@ body {
   .depth-now { font-size: 12px; }
   .card { padding: 16px; }
   .question { min-height: 80px; }
-  #answer-form .btn { flex: 1 1 100%; }
+  #answer { flex: 1 1 100%; }
+  #btn-submit { flex: 3 1 0; }
+  #btn-pass { flex: 2 1 0; padding: 16px 8px; }
+  .meta { letter-spacing: .1em; }
+  /* On a narrow screen the mode word alone is clearer than a cut-off number. */
+  body.is-free #dive-label { display: none; }
 }
 
 /* Type steps in whole pixels, never fluid sizes. */
@@ -650,6 +733,7 @@ body {
   .card { padding: 24px 32px 32px; }
   .question { font-size: 32px; }
   #answer-form .btn { padding: 16px 32px; }
+  #btn-pass { padding: 16px 28px; }
   .start .btn { width: auto; padding-left: 32px; padding-right: 32px; }
 }
 
@@ -658,7 +742,7 @@ body {
 }
 </style>
 <noscript><style>#btn-start { display: none; }</style></noscript>
-<script defer src="./app.js?v=68"></script>
+<script defer src="./app.js?v=72"></script>
 </head>
 <body>
 
@@ -669,7 +753,10 @@ body {
 
   <header class="top">
     <div class="brand">QUIRK</div>
-    <div class="meta" id="dive-label">DIVE #1</div>
+    <div class="meta">
+      <span class="mode-tag" id="mode-tag">Unlimited</span>
+      <span id="dive-label">DIVE #1</span>
+    </div>
   </header>
 
   <!-- START -->
@@ -685,9 +772,14 @@ body {
       <li><b>Every point</b> is 10 metres down.</li>
     </ul>
 
+    <div class="modes" role="group" aria-label="Game mode">
+      <button class="mode-btn is-on" id="mode-daily" type="button" aria-pressed="true">Daily dive</button>
+      <button class="mode-btn" id="mode-free" type="button" aria-pressed="false">Unlimited</button>
+    </div>
+    <p class="fine" id="start-note">One dive a day. Same questions for everyone.</p>
+
     <button class="btn" id="btn-start" type="button">Begin descent</button>
     <p class="fine" id="bank-note" hidden>Loading the cave…</p>
-    <p class="fine" id="start-note">One dive a day. Same questions for everyone.</p>
     <noscript><p class="fine warn">This game needs JavaScript. Turn it on and reload.</p></noscript>
   </section>
 
@@ -710,6 +802,7 @@ body {
       <form id="answer-form" autocomplete="off">
         <input id="answer" type="text" placeholder="type your answer" maxlength="60" disabled aria-label="Your answer" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go">
         <button class="btn" id="btn-submit" type="submit" disabled>Submit</button>
+        <button class="btn" id="btn-pass" type="button" disabled>Pass</button>
       </form>
 
       <div class="reveal hidden" id="reveal">
@@ -733,6 +826,7 @@ body {
     <p class="fine warn" id="update-note" role="status" hidden></p>
 
     <button class="btn" id="btn-replay" type="button">Replay</button>
+    <button class="btn" id="btn-other" type="button">Unlimited mode</button>
   </section>
 
   <p class="fine warn" id="warn-note" role="status" hidden></p>
@@ -763,7 +857,7 @@ body {
       if (window.__QUIRK_BANK_STARTED) { return; }
       window.__QUIRK_BANK_STARTED = true;
       var script = document.createElement("script");
-      script.src = "./bank.js?v=68";
+      script.src = "./bank.js?v=72";
       script.async = true;
       script.onload = function () { window.__QUIRK_EARLY_BANK_FAILED = false; };
       script.onerror = function () {
