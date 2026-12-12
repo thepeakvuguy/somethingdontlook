@@ -61,7 +61,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `index.html` is 17.6 KB raw and 5.3 KB gzip; the button is ready from the HTML, so the document alone is 5.4 KB on the wire before Start can be tapped. `app.js` is 35.7 KB raw and 12.4 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 61.8 KB raw or 25.6 KB gzip; the bank is requested after the first paint. A full visit weighs about 156.0 KB raw and 68.2 KB compressed (71.5 KB on the wire).
+- `index.html` is 17.9 KB raw and 5.3 KB gzip; the button is ready from the HTML, so the document alone is 5.4 KB on the wire before Start can be tapped. `app.js` is 36.5 KB raw and 12.6 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 62.9 KB raw or 26.6 KB gzip; the bank is requested after the first paint. A full visit weighs about 157.3 KB raw and 70.1 KB compressed (70.2 KB on the wire).
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
