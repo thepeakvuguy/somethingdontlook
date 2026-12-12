@@ -241,12 +241,17 @@ window.Art = (function () {
 
   function paintBack(g, w, h) {
     var grad = g.createLinearGradient(0, 0, 0, h);
+    /* Each rock band holds its zone colour: moss to 1,000 m, blue to 2,500,
+       violet to 4,500, then the rift. The palette switches on the same edges. */
     grad.addColorStop(0, "#7a5428");
     grad.addColorStop(0.018, "#3a2916");
     grad.addColorStop(0.033, "#26331b");
-    grad.addColorStop(0.111, "#101c28");
-    grad.addColorStop(0.278, "#1e1236");
-    grad.addColorStop(0.5, "#31140c");
+    grad.addColorStop(0.111, "#22381f");
+    grad.addColorStop(0.1115, "#101c28");
+    grad.addColorStop(0.278, "#101c28");
+    grad.addColorStop(0.2785, "#1e1236");
+    grad.addColorStop(0.5, "#1e1236");
+    grad.addColorStop(0.5005, "#31140c");
     grad.addColorStop(0.778, "#1b0704");
     grad.addColorStop(1, "#100302");
     g.fillStyle = grad;
@@ -1111,7 +1116,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var FUSE_BLOCKS = 22;
   var STORE_KEY = "quirk.dive.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=67";
+  var BANK_URL = "./bank.js?v=68";
 
   var DATA = window.QUIRK || null;
   var QUESTIONS = [];
