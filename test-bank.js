@@ -74,7 +74,7 @@ else {
 const rotMatch = src.match(/var ROTATION\s*=\s*\[/);
 const ROTATION = rotMatch ? eval(arrayAt(rotMatch.index + rotMatch[0].indexOf("["))) : null;
 if (!ROTATION) { console.error("FAIL: no ROTATION table"); process.exit(1); }
-eval([grab("norm"), grab("lookup"), grab("stem"), grab("headsFor"), grab("tierFor"), grab("mod"), grab("dayKey"), grab("dayNumber"), grab("buildQuestions")].join("\n"));
+eval([grab("norm"), grab("numberVocab"), grab("parseNumbers"), grab("canonNumbers"), grab("wordsForNumber"), grab("compact"), grab("isLetter"), grab("keyForms"), grab("knownAnswers"), grab("isKnownAnswer"), grab("oneEdit"), grab("typoEntries"), grab("typoFor"), grab("lookup"), grab("stem"), grab("headsFor"), grab("tierFor"), grab("mod"), grab("dayKey"), grab("dayNumber"), grab("buildQuestions")].join("\n"));
 
 const A = DATA.pools.a, B = DATA.pools.b, C = DATA.pools.c;
 const POOL = new Map();
@@ -237,6 +237,97 @@ for (const [text, from, to] of [
   if (!scores(q, from) || !scores(q, to)) fail1(q.q + " needs singular and plural: " + from + " / " + to);
 }
 
+/* ---------- 2b. number words and one-letter typos ---------- */
+
+const NUMBER_CASES = [
+  ["Name a board game.", "7 wonders", "seven wonders"],
+  ["Name a board game.", "9 men s morris", "nine men s morris"],
+  ["Name a board game.", "9 mens morris", "nine mens morris"],
+  ["Name a soft drink.", "7 up", "seven up"],
+  ["Name a film that won Best Picture.", "12 years a slave", "twelve years a slave"],
+  ["Name a film that won Best Animated Feature.", "toy story 3", "toy story three"],
+  ["Name a film that won Best Animated Feature.", "toy story 4", "toy story four"],
+  ["Name a film that won Best Animated Feature.", "big hero 6", "big hero six"],
+  ["Name a film that won Best Visual Effects.", "1917", "nineteen seventeen"],
+  ["Name a film that won Best Visual Effects.", "1917", "one thousand nine hundred seventeen"],
+  ["Name a film that won Best Visual Effects.", "blade runner 2049", "blade runner twenty forty nine"],
+  ["Name a film that won Best Visual Effects.", "blade runner 2049", "blade runner two thousand forty nine"],
+  ["Name a film that won Best Visual Effects.", "spider man 2", "spider man two"],
+  ["Name a film that won Best Visual Effects.", "terminator 2", "terminator two"],
+  ["Name a film that won Best Visual Effects.", "dune part 2", "dune part two"],
+  ["Name a film with an Oscar-winning song.", "8 mile", "eight mile"]
+];
+for (const [text, digit, word] of NUMBER_CASES) {
+  const q = get(text);
+  if (!scores(q, digit)) fail1(q.q + " refuses digit form " + digit);
+  if (!scores(q, word)) fail1(q.q + " refuses word form " + word);
+}
+
+const ALPHA = "abcdefghijklmnopqrstuvwxyz";
+const allKnown = knownAnswers();
+const knownText = s => !!(allKnown[s] || allKnown[canonNumbers(s)]);
+const knownCompact = new Set();
+for (const q of ALL) for (const k of Object.keys(q.answers)) knownCompact.add(compact(k));
+
+function findMutation(key, type, own) {
+  const chars = Array.from(key);
+  const spots = [];
+  chars.forEach((ch, i) => { if (/[a-z]/.test(ch)) spots.push(i); });
+  const out = [];
+  if (type === "sub") {
+    for (const pos of spots) for (const ch of ALPHA) if (ch !== chars[pos]) out.push(chars.slice(0, pos).join("") + ch + chars.slice(pos + 1).join(""));
+  } else if (type === "del") {
+    for (const pos of spots) out.push(chars.slice(0, pos).join("") + chars.slice(pos + 1).join(""));
+  } else if (type === "ins") {
+    for (let pos = 0; pos <= chars.length; pos += 1) for (const ch of ALPHA) out.push(chars.slice(0, pos).join("") + ch + chars.slice(pos).join(""));
+  } else if (type === "swap") {
+    for (let pos = 0; pos + 1 < chars.length; pos += 1) {
+      if (/[a-z]/.test(chars[pos]) && /[a-z]/.test(chars[pos + 1]) && chars[pos] !== chars[pos + 1]) {
+        out.push(chars.slice(0, pos).join("") + chars[pos + 1] + chars[pos] + chars.slice(pos + 2).join(""));
+      }
+    }
+  }
+  for (const cand of out) {
+    if (cand === key || cand.length < 2 || knownCompact.has(cand) || knownText(cand)) continue;
+    let ambiguous = false;
+    for (const other of own) {
+      if (other !== key && compact(other).length >= 5 && oneEdit(compact(other), cand)) { ambiguous = true; break; }
+    }
+    if (!ambiguous) return cand;
+  }
+  return null;
+}
+
+const typoTypes = ["sub", "del", "ins", "swap"];
+const usedTypes = new Set();
+let typoCount = 0;
+ALL.forEach((q, qi) => {
+  const own = Object.keys(q.answers);
+  const usable = own.filter(k => compact(k).length >= 5 && /[a-z]/.test(k));
+  const picked = usable.slice(0, 3);
+  if (picked.length < 3) fail1(q.q + " has fewer than 3 long keys for typo probes");
+  picked.forEach((key, j) => {
+    let type = typoTypes[(qi + j) % 4];
+    let mut = findMutation(key, type, own);
+    if (!mut) {
+      for (const t of typoTypes) {
+        if (t === type) continue;
+        mut = findMutation(key, t, own);
+        if (mut) { type = t; break; }
+      }
+    }
+    if (!mut) { fail1(q.q + " could not build a typo for " + key); return; }
+    if (tierFor(q, mut, true)) fail1(q.q + " typo probe was already ordinary: " + mut);
+    else if (!scores(q, mut)) fail1(q.q + " refuses the one-letter typo " + mut + " for " + key);
+    else { typoCount += 1; usedTypes.add(type); }
+  });
+});
+if (usedTypes.size !== 4) fail1("typo probes do not cover all four edits");
+for (const [text, word] of [["Name a musical instrument.", "guitxz"], ["Name a kitchen utensil.", "spxxn"]]) {
+  const q = get(text);
+  if (scores(q, word)) fail1(q.q + " accepts a two-edit wrong answer: " + word);
+}
+
 /* ---------- 3. wrong answers that must be refused ---------- */
 
 const STOP = new Set(["name", "answers", "answer", "something", "people", "person", "thing", "things", "which", "their", "there", "these", "those", "other", "where", "when", "what", "with", "from", "that", "this", "have", "your", "about", "into", "like", "just", "also", "only", "will", "would", "could", "should", "than", "then", "them", "they", "most", "many", "much", "some", "any", "all", "one", "two", "you", "the", "and", "for", "not", "but", "can", "its", "it's", "know", "play", "played", "kind", "type", "word", "words"]);
@@ -265,10 +356,6 @@ for (const q of ALL) {
   const hintWord = (q.hint.toLowerCase().match(/[a-z]{4,}/g) || []).find(w => !STOP.has(w) && norm(w) !== "");
   if (hintWord) wrong.push(hintWord);
   const keys = Object.keys(q.answers);
-  const longKey = keys.find(k => k.length >= 5) || keys[0];
-  wrong.push("x" + longKey.slice(1));
-  const cut = longKey.slice(0, -1);
-  if (longKey.length >= 5 && !scores(q, cut)) wrong.push(cut);
   for (const w of wrong) {
     if (!w) { if (scores(q, w)) fail1(q.q + " accepts a blank"); continue; }
     if (scores(q, w) && !(w === hintWord)) fail1(q.q + " accepts wrong answer: " + w);
@@ -277,8 +364,57 @@ for (const q of ALL) {
   for (const key of keys) {
     if (key.length <= 3 && (scores(q, key + "x") || scores(q, "x" + key))) fail1(q.q + " accepts an extension of short answer " + key);
     if (key.length <= 2 && scores(q, key + "s")) fail1(q.q + " accepts a made-up plural of short answer " + key);
+    const short = compact(key);
+    if (short.length <= 3 && short.length >= 2 && /[a-z]/.test(short[0]) && /[a-z]/.test(short[1]) && short[0] !== short[1]) {
+      const swapped = short[1] + short[0] + short.slice(2);
+      if (scores(q, swapped)) fail1(q.q + " accepts a swapped short answer " + swapped + " for " + key);
+    }
+    if (short.length <= 3 && /[a-z]/.test(short[0])) {
+      const sub = (short[0] === "a" ? "b" : "a") + short.slice(1);
+      if (scores(q, sub)) fail1(q.q + " accepts a one-letter short answer " + sub + " for " + key);
+    }
   }
 }
+
+/* ---------- 3b. cross-question words, including a one-edit near miss ---------- */
+
+let crossCount = 0;
+let nearCross = 0;
+ALL.forEach((q, qi) => {
+  const own = Object.keys(q.answers);
+  const ownSet = new Set(own);
+  const ownCanon = new Set(own.map(canonNumbers));
+  const others = ALL.filter(x => x !== q);
+  for (let s = 0; s < 3; s += 1) {
+    const other = others[(qi * 7 + s * 11) % others.length];
+    const keys = Object.keys(other.answers);
+    const word = keys[(qi * 3 + s) % keys.length];
+    if (ownSet.has(word) || ownCanon.has(canonNumbers(word))) continue;
+    if (tierFor(q, word, true)) continue;
+    crossCount += 1;
+    if (scores(q, word)) fail1(q.q + " accepts the cross-question word " + word + " from " + other.q);
+  }
+  let found = false;
+  for (const other of others) {
+    if (found) break;
+    for (const word of Object.keys(other.answers)) {
+      if (ownSet.has(word) || ownCanon.has(canonNumbers(word))) continue;
+      const w = compact(word);
+      if (w.length < 4) continue;
+      for (const key of own) {
+        if (compact(key).length < 5) continue;
+        if (oneEdit(compact(key), w)) {
+          if (tierFor(q, word, true)) break;
+          nearCross += 1;
+          if (scores(q, word)) fail1(q.q + " accepts the near-miss answer " + word + " from " + other.q);
+          found = true;
+          break;
+        }
+      }
+      if (found) break;
+    }
+  }
+});
 
 /* ---------- 4. the 24-day table ---------- */
 
@@ -383,4 +519,4 @@ if (fail.length) {
   for (const f of fail) console.log(" - " + f);
   process.exit(1);
 }
-console.log("PASS " + ALL.length + " questions, " + answerCount + " answers, table 24 days, 60 days clean, ease " + easeMin + "-" + easeMax + ", 7000 m, " + ms + " ms");
+console.log("PASS " + ALL.length + " questions, " + answerCount + " answers, " + typoCount + " typos, " + crossCount + " cross words, " + nearCross + " near misses, table 24 days, 60 days clean, ease " + easeMin + "-" + easeMax + ", 7000 m, " + ms + " ms");

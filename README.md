@@ -6,7 +6,7 @@ Live at <https://quir.k.vu>.
 
 ## How a dive works
 
-- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 62 (32 plain, 24 place, 6 award) with 2,623 accepted answers spread evenly over the six tiers. A 24-day table sets the order: a plain question returns after 8 days, a place question after 12 and an award question after 6, so the rest of its pool comes first. No day has two questions with the same answer or the same subject, and the easy-answer count per day stays between 96 and 100. Each question takes common plurals for stems of three letters or more, and a "lake / river / mount" head only on its own question. A two-letter answer must be typed whole. The four plain questions come first, then the two place questions, then the award question.
+- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 62 (32 plain, 24 place, 6 award) with 2,623 accepted answers spread evenly over the six tiers. A 24-day table sets the order: a plain question returns after 8 days, a place question after 12 and an award question after 6, so the rest of its pool comes first. No day has two questions with the same answer or the same subject, and the easy-answer count per day stays between 96 and 100. Each question takes common plurals for stems of three letters or more, and a "lake / river / mount" head only on its own question. Answers of five letters or more take one typo: one wrong, missing or extra letter, or two adjacent letters swapped. Numbers match whether they are written as digits or words. A typo is refused when it is an accepted answer to another question. Answers shorter than five letters take no typo; a two-letter answer is still typed whole. The four plain questions come first, then the two place questions, then the award question.
 - One answer per question, typed in under 25 seconds. The clock starts when the field appears.
 - Every answer in the list has a tier: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100.
 - One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.
@@ -39,7 +39,7 @@ Then raise the version in `index.html` (script) and in `sw.js` (cache name and a
 
 ## Test
 
-`node test-bank.js` takes about 0.3 s. It runs all 62 questions through the matcher, checks that common forms, both spellings, plurals and a leading "the" score, and that blanks, near misses, wrong countries and hint words do not. It also checks the 60-day rotation: no shared answer or subject in a day, a fixed gap per pool, and a balanced easy-answer count. `node test-bank.js --days 30` prints a month of sets.
+`node test-bank.js` takes about 10 s. It runs all 62 questions through the matcher, checks that common forms, both spellings, plurals, a leading "the", digit and word numbers and one-letter typos score, and that blanks, two-edit answers, cross-question words, near misses, wrong countries and hint words do not. It also checks the 60-day rotation: no shared answer or subject in a day, a fixed gap per pool, and a balanced easy-answer count. `node test-bank.js --days 30` prints a month of sets.
 
 ## Performance
 
@@ -54,7 +54,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 77.7 KB raw, 26.6 KB gzip. One visit weighs about 107.5 KB raw, 45.6 KB compressed, before headers.
+- `app.js` is minified: 82.2 KB raw, 28.4 KB gzip. One visit weighs about 112.1 KB raw, 47.5 KB compressed, before headers.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
@@ -87,6 +87,8 @@ Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after 
 | Rule | QUIRK |
 | --- | --- |
 | 7 questions | Same |
+| One-letter typos on long answers | Same four edits, only 5+ letters |
+| Numbers as digits or words | Same |
 | 25 seconds per question | Same, as one clock (no separate preview) |
 | 10 m per point, 7,000 m maximum | Same |
 | Depth carries over | Same |

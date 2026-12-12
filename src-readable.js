@@ -3773,6 +3773,225 @@ var ROTATION = [
       .replace(/\s+/g, " ");
   }
 
+  function numberVocab() {
+    if (numberVocab.ones) { return numberVocab.words; }
+    numberVocab.words = {
+      zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
+      eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13,
+      fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
+      twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70,
+      eighty: 80, ninety: 90
+    };
+    numberVocab.scale = { hundred: 100, thousand: 1000, million: 1000000 };
+    numberVocab.ones = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+    numberVocab.tens = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+    return numberVocab.words;
+  }
+
+  function parseNumbers(tokens) {
+    var words = numberVocab();
+    var scale = numberVocab.scale;
+    var vals = [];
+    for (var i = 0; i < tokens.length; i += 1) {
+      var t = tokens[i];
+      if (Object.prototype.hasOwnProperty.call(words, t)) { vals.push(words[t]); }
+      else if (Object.prototype.hasOwnProperty.call(scale, t)) { vals.push(scale[t]); }
+      else if (/^\d+$/.test(t)) { vals.push(parseInt(t, 10)); }
+      else { return null; }
+    }
+    if (!vals.length) { return null; }
+    if (vals.length > 1) {
+      var digits = true;
+      for (i = 0; i < vals.length; i += 1) { if (vals[i] > 9) { digits = false; break; } }
+      if (digits) {
+        var text = "";
+        for (i = 0; i < vals.length; i += 1) { text += String(vals[i]); }
+        return parseInt(text, 10);
+      }
+    }
+    var hasScale = false;
+    for (i = 0; i < vals.length; i += 1) { if (vals[i] >= 100) { hasScale = true; break; } }
+    if (!hasScale) {
+      if (vals.length === 2 && vals[0] >= 10 && vals[0] <= 99 && vals[1] >= 10 && vals[1] <= 99) {
+        return vals[0] * 100 + vals[1];
+      }
+      if (vals.length === 3 && vals[0] >= 10 && vals[0] <= 99 && vals[1] >= 10 && vals[1] <= 99 && vals[2] < 10) {
+        return vals[0] * 100 + vals[1] + vals[2];
+      }
+      if (vals.length === 2 && vals[0] >= 10 && vals[0] <= 99 && vals[1] < 10 && vals[0] % 10 === 0) {
+        return vals[0] + vals[1];
+      }
+      var sum = 0;
+      for (i = 0; i < vals.length; i += 1) { sum += vals[i]; }
+      return sum;
+    }
+    var total = 0;
+    var current = 0;
+    for (i = 0; i < vals.length; i += 1) {
+      if (vals[i] === 100) { current = (current || 1) * 100; }
+      else if (vals[i] === 1000) { total += (current || 1) * 1000; current = 0; }
+      else if (vals[i] === 1000000) { total += (current || 1) * 1000000; current = 0; }
+      else { current += vals[i]; }
+    }
+    return total + current;
+  }
+
+  function canonNumbers(text) {
+    var words = numberVocab();
+    var scale = numberVocab.scale;
+    var tokens = String(text).split(" ");
+    var out = [];
+    var i = 0;
+    function isNum(t) {
+      return /^\d+$/.test(t) || Object.prototype.hasOwnProperty.call(words, t) || Object.prototype.hasOwnProperty.call(scale, t);
+    }
+    while (i < tokens.length) {
+      if (!isNum(tokens[i])) { out.push(tokens[i]); i += 1; continue; }
+      var run = [];
+      while (i < tokens.length) {
+        if (isNum(tokens[i])) { run.push(tokens[i]); i += 1; continue; }
+        if (tokens[i] === "and" && run.length && i + 1 < tokens.length && isNum(tokens[i + 1])) { i += 1; continue; }
+        break;
+      }
+      var value = parseNumbers(run);
+      if (value === null) { for (var j = 0; j < run.length; j += 1) { out.push(run[j]); } }
+      else { out.push(String(value)); }
+    }
+    return out.join(" ");
+  }
+
+  function wordsForNumber(n) {
+    numberVocab();
+    var v = numberVocab;
+    function under100(x) {
+      if (x < 20) { return v.ones[x]; }
+      return v.tens[Math.floor(x / 10)] + (x % 10 ? " " + v.ones[x % 10] : "");
+    }
+    function under1000(x) {
+      if (x < 100) { return under100(x); }
+      return under100(Math.floor(x / 100)) + " hundred" + (x % 100 ? " " + under100(x % 100) : "");
+    }
+    if (n < 20) { return v.ones[n]; }
+    if (n < 100) { return under100(n); }
+    if (n < 1000) { return under1000(n); }
+    if (n < 10000) {
+      if (n >= 1900 && n <= 2099) {
+        var hi = Math.floor(n / 100);
+        var lo = n % 100;
+        if (!lo) { return under100(hi) + " hundred"; }
+        if (lo < 10) { return under100(hi) + " oh " + v.ones[lo]; }
+        return under100(hi) + " " + under100(lo);
+      }
+      return v.ones[Math.floor(n / 1000)] + " thousand" + (n % 1000 ? " " + under1000(n % 1000) : "");
+    }
+    return String(n);
+  }
+
+  function compact(text) { return String(text).replace(/[^a-z0-9]/g, ""); }
+  function isLetter(ch) { return ch >= "a" && ch <= "z"; }
+
+  function keyForms(key) {
+    if (keyForms.cache && keyForms.cache[key]) { return keyForms.cache[key]; }
+    keyForms.cache = keyForms.cache || {};
+    var forms = [key];
+    var canon = canonNumbers(key);
+    if (canon !== key) { forms.push(canon); }
+    var tokens = key.split(" ");
+    var changed = false;
+    var words = tokens.map(function (t) {
+      if (/^\d+$/.test(t) && t.length <= 4) { changed = true; return wordsForNumber(parseInt(t, 10)); }
+      return t;
+    });
+    if (changed) { forms.push(words.join(" ")); }
+    var out = [];
+    for (var i = 0; i < forms.length; i += 1) { if (forms[i] && out.indexOf(forms[i]) < 0) { out.push(forms[i]); } }
+    keyForms.cache[key] = out;
+    return out;
+  }
+
+  function knownAnswers() {
+    if (knownAnswers.cache) { return knownAnswers.cache; }
+    knownAnswers.cache = {};
+    if (typeof DATA === "undefined" || !DATA || !DATA.pools) { return knownAnswers.cache; }
+    var groups = [DATA.pools.a, DATA.pools.b, DATA.pools.c];
+    for (var g = 0; g < groups.length; g += 1) {
+      for (var q = 0; q < groups[g].length; q += 1) {
+        var keys = Object.keys(groups[g][q].answers);
+        for (var k = 0; k < keys.length; k += 1) {
+          var forms = keyForms(keys[k]);
+          for (var f = 0; f < forms.length; f += 1) { knownAnswers.cache[forms[f]] = true; }
+        }
+      }
+    }
+    return knownAnswers.cache;
+  }
+
+  function isKnownAnswer(text) {
+    var key = norm(text);
+    if (!key) { return false; }
+    var known = knownAnswers();
+    if (known[key]) { return true; }
+    return !!known[canonNumbers(key)];
+  }
+
+  function oneEdit(a, b) {
+    if (a === b) { return false; }
+    var la = a.length;
+    var lb = b.length;
+    if (la === lb) {
+      var diff = [];
+      for (var i = 0; i < la; i += 1) { if (a[i] !== b[i]) { diff.push(i); } }
+      if (diff.length === 1) { return isLetter(a[diff[0]]) && isLetter(b[diff[0]]); }
+      if (diff.length === 2 && diff[1] === diff[0] + 1) {
+        var x = diff[0];
+        var y = diff[1];
+        return isLetter(a[x]) && isLetter(a[y]) && isLetter(b[x]) && isLetter(b[y]) && a[x] === b[y] && a[y] === b[x];
+      }
+      return false;
+    }
+    if (Math.abs(la - lb) !== 1) { return false; }
+    var short = la < lb ? a : b;
+    var long = la < lb ? b : a;
+    var j = 0;
+    while (j < short.length && short[j] === long[j]) { j += 1; }
+    return isLetter(long[j]) && short.slice(j) === long.slice(j + 1);
+  }
+
+  function typoEntries(question) {
+    if (question._typo) { return question._typo; }
+    var out = [];
+    var keys = Object.keys(question.answers);
+    for (var i = 0; i < keys.length; i += 1) {
+      if (compact(keys[i]).length < 5) { continue; }
+      out.push({ id: question.answers[keys[i]], forms: keyForms(keys[i]).map(compact) });
+    }
+    question._typo = out;
+    return out;
+  }
+
+  function typoFor(question, key) {
+    var bare = key.slice(0, 4) === "the " ? key.slice(4) : key;
+    var heads = headsFor(question);
+    for (var h = 0; h < heads.length; h += 1) {
+      if (bare.slice(0, heads[h].length) === heads[h]) { bare = bare.slice(heads[h].length); break; }
+    }
+    if (isKnownAnswer(key) || isKnownAnswer(bare)) { return null; }
+    var cforms = keyForms(bare).map(compact);
+    var entries = typoEntries(question);
+    var ids = [];
+    for (var i = 0; i < entries.length; i += 1) {
+      var forms = entries[i].forms;
+      var hit = false;
+      for (var c = 0; c < cforms.length && !hit; c += 1) {
+        for (var f = 0; f < forms.length; f += 1) {
+          if (oneEdit(forms[f], cforms[c])) { hit = true; break; }
+        }
+      }
+      if (hit && ids.indexOf(entries[i].id) < 0) { ids.push(entries[i].id); }
+    }
+    return ids.length === 1 ? ids[0] : null;
+  }
+
   /* Accept "the godfather", "godfather" and common plurals for the same key. */
   function lookup(question, key) {
     var id = question.answers[key];
@@ -3797,7 +4016,7 @@ var ROTATION = [
     return [];
   }
 
-  function tierFor(question, raw) {
+  function tierFor(question, raw, noTypo) {
     var key = norm(raw);
     if (!key) { return null; }
     var id = lookup(question, key);
@@ -3809,6 +4028,16 @@ var ROTATION = [
     }
     if (!id && key.slice(-1) === "s") { id = stem(question, key.slice(0, -1)); }
     if (!id) {
+      var numKey = canonNumbers(key);
+      var numBare = numKey.slice(0, 4) === "the " ? numKey.slice(4) : numKey;
+      var numKeys = Object.keys(question.answers);
+      for (var n = 0; n < numKeys.length; n += 1) {
+        var numOther = canonNumbers(numKeys[n]);
+        var numOtherBare = numOther.slice(0, 4) === "the " ? numOther.slice(4) : numOther;
+        if (numOther === numKey || numOtherBare === numBare) { id = question.answers[numKeys[n]]; break; }
+      }
+    }
+    if (!id) {
       var bare = key.slice(0, 4) === "the " ? key.slice(4) : key;
       var heads = headsFor(question);
       for (var i = 0; i < heads.length; i += 1) {
@@ -3818,6 +4047,7 @@ var ROTATION = [
         }
       }
     }
+    if (!id && !noTypo) { id = typoFor(question, key); }
     if (!id) { return null; }
     return { id: id, tier: TIERS[id] };
   }
