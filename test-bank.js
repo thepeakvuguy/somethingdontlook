@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* QUIRK bank check. Runs the whole bank through the real matcher, checks the
-   daily table and 60 days of rotation, and prints PASS or FAIL.
+   daily table and 120 days of rotation, and prints PASS or FAIL.
    Usage: node test-bank.js [src-readable.js] [--days 30]
    The readable source is the source of truth. app.js is minified and cannot be
    read by name here. */
@@ -104,13 +104,20 @@ const scores = (q, word) => tierFor(q, word) !== null;
 
 /* ---------- 1. bank shape ---------- */
 
-if (A.length !== 32) fail1("pool a is " + A.length + ", expected 32");
-if (B.length !== 24) fail1("pool b is " + B.length + ", expected 24");
-if (C.length !== 6) fail1("pool c is " + C.length + ", expected 6");
+if (A.length !== 60) fail1("pool a is " + A.length + ", expected 60");
+if (B.length !== 48) fail1("pool b is " + B.length + ", expected 48");
+if (C.length !== 12) fail1("pool c is " + C.length + ", expected 12");
 let answerCount = 0;
+const questionTexts = new Set();
+const answerSets = new Map();
 for (const q of ALL) {
   const keys = Object.keys(q.answers);
   answerCount += keys.length;
+  if (questionTexts.has(q.q)) fail1("repeats the question " + q.q);
+  questionTexts.add(q.q);
+  const answerSig = keys.slice().sort().join("|");
+  if (answerSets.has(answerSig)) fail1(q.q + " has the same answer set as " + answerSets.get(answerSig));
+  answerSets.set(answerSig, q.q);
   if (!q.q || !q.hint) fail1("question or hint missing: " + q.q);
   if (keys.length < 12) fail1(q.q + " has only " + keys.length + " answers");
   const seen = new Set();
@@ -353,7 +360,7 @@ for (const q of ALL) {
   if (/^Name a mountain/.test(text)) wrong.push("paris", "nile", "lake everest");
   if (/^Name (an island|a sea or ocean|a desert|a lake)/.test(text)) wrong.push("paris", "france");
   if (/^Name a lake/.test(text)) wrong.push("river victoria");
-  if (/^Name a film/.test(text)) wrong.push("jaws");
+  if (/^Name a film/.test(text)) wrong.push("home alone");
   const hintWord = (q.hint.toLowerCase().match(/[a-z]{4,}/g) || []).find(w => !STOP.has(w) && norm(w) !== "");
   if (hintWord) wrong.push(hintWord);
   const keys = Object.keys(q.answers);
@@ -482,17 +489,17 @@ const conflicts = (x, y) => {
   for (const k of Object.keys(y.answers)) if (tierFor(x, k)) return k;
   return null;
 };
-if (!Array.isArray(ROTATION) || ROTATION.length !== 24) fail1("the table must have 24 days");
-else if (new Set(ROTATION.map(row => row.join(","))).size !== 24) fail1("the table repeats a day inside 24");
+if (!Array.isArray(ROTATION) || ROTATION.length !== 120) fail1("the table must have 120 days");
+else if (new Set(ROTATION.map(row => row.join(","))).size !== 120) fail1("the table repeats a day inside 120");
 else {
-  const ca = new Array(32).fill(0), cb = new Array(24).fill(0), cc = new Array(6).fill(0);
+  const ca = new Array(A.length).fill(0), cb = new Array(B.length).fill(0), cc = new Array(C.length).fill(0);
   ROTATION.forEach((row, d) => {
     if (!Array.isArray(row) || row.length !== 7) { fail1("table day " + d + " does not have 7 entries"); return; }
     if (new Set(row.slice(0, 4)).size !== 4) fail1("table day " + d + " repeats a plain question");
-    if (row.slice(0, 4).some(i => i < 0 || i >= 32)) fail1("table day " + d + " has a bad plain index");
+    if (row.slice(0, 4).some(i => i < 0 || i >= A.length)) fail1("table day " + d + " has a bad plain index");
     if (row[4] === row[5]) fail1("table day " + d + " repeats a place question");
-    if (row[4] < 0 || row[4] >= 24 || row[5] < 0 || row[5] >= 24) fail1("table day " + d + " has a bad place index");
-    if (row[6] < 0 || row[6] >= 6) fail1("table day " + d + " has a bad award index");
+    if (row[4] < 0 || row[4] >= B.length || row[5] < 0 || row[5] >= B.length) fail1("table day " + d + " has a bad place index");
+    if (row[6] < 0 || row[6] >= C.length) fail1("table day " + d + " has a bad award index");
     for (const i of row.slice(0, 4)) ca[i] += 1;
     cb[row[4]] += 1; cb[row[5]] += 1; cc[row[6]] += 1;
     const set = row.slice(0, 4).map(i => A[i]).concat([B[row[4]], B[row[5]], C[row[6]]]);
@@ -502,33 +509,33 @@ else {
     }
     if (SUBJECT(B[row[4]]) === SUBJECT(B[row[5]])) fail1("table day " + d + " repeats the place subject " + SUBJECT(B[row[4]]));
   });
-  ca.forEach((n, i) => { if (n !== 3) fail1("table plain " + i + " appears " + n + " times, expected 3"); });
-  cb.forEach((n, i) => { if (n !== 2) fail1("table place " + i + " appears " + n + " times, expected 2"); });
-  cc.forEach((n, i) => { if (n !== 4) fail1("table award " + i + " appears " + n + " times, expected 4"); });
-  for (let b = 0; b < 3; b += 1) {
+  ca.forEach((n, i) => { if (n !== 8) fail1("table plain " + i + " appears " + n + " times, expected 8"); });
+  cb.forEach((n, i) => { if (n !== 5) fail1("table place " + i + " appears " + n + " times, expected 5"); });
+  cc.forEach((n, i) => { if (n !== 10) fail1("table award " + i + " appears " + n + " times, expected 10"); });
+  for (let b = 0; b < 8; b += 1) {
     const seen = new Set();
-    for (let d = b * 8; d < b * 8 + 8; d += 1) ROTATION[d].slice(0, 4).forEach(i => seen.add(i));
-    if (seen.size !== 32) fail1("plain block " + b + " does not cover all 32 questions");
+    for (let d = b * 15; d < b * 15 + 15; d += 1) ROTATION[d].slice(0, 4).forEach(i => seen.add(i));
+    if (seen.size !== A.length) fail1("plain block " + b + " does not cover all " + A.length + " questions");
   }
-  for (let b = 0; b < 2; b += 1) {
+  for (let b = 0; b < 5; b += 1) {
     const seen = new Set();
-    for (let d = b * 12; d < b * 12 + 12; d += 1) { seen.add(ROTATION[d][4]); seen.add(ROTATION[d][5]); }
-    if (seen.size !== 24) fail1("place block " + b + " does not cover all 24 questions");
+    for (let d = b * 24; d < b * 24 + 24; d += 1) { seen.add(ROTATION[d][4]); seen.add(ROTATION[d][5]); }
+    if (seen.size !== B.length) fail1("place block " + b + " does not cover all " + B.length + " questions");
   }
-  for (let b = 0; b < 4; b += 1) {
+  for (let b = 0; b < 10; b += 1) {
     const seen = new Set();
-    for (let d = b * 6; d < b * 6 + 6; d += 1) seen.add(ROTATION[d][6]);
-    if (seen.size !== 6) fail1("award block " + b + " does not cover all 6 questions");
+    for (let d = b * 12; d < b * 12 + 12; d += 1) seen.add(ROTATION[d][6]);
+    if (seen.size !== C.length) fail1("award block " + b + " does not cover all " + C.length + " questions");
   }
 }
 
-/* ---------- 5. 60 days of play ---------- */
+/* ---------- 5. 120 days of play ---------- */
 
 const ease = q => Object.values(q.answers).filter(t => t === "grit" || t === "shale").length;
 const seenOn = new Map(ALL.map(q => [q, []]));
 const easeSums = [];
 const firstSets = [];
-for (let i = 0; i < 60; i += 1) {
+for (let i = 0; i < 120; i += 1) {
   const date = dayStr(i);
   const set = buildQuestions(date);
   if (set.length !== 7) fail1(date + " has " + set.length + " questions");
@@ -548,8 +555,8 @@ for (let i = 0; i < 60; i += 1) {
 if (new Set(firstSets).size !== 7) fail1("seven fake days do not give seven different sets");
 for (const [q, days] of seenOn) {
   const pool = POOL.get(q);
-  const gap = pool === "a" ? 8 : pool === "b" ? 12 : 6;
-  if (!days.length) { fail1(q.q + " never appears in 60 days"); continue; }
+  const gap = pool === "a" ? 15 : pool === "b" ? 24 : 12;
+  if (!days.length) { fail1(q.q + " never appears in 120 days"); continue; }
   for (let i = 1; i < days.length; i += 1) {
     const delta = days[i] - days[i - 1];
     if (delta !== gap) fail1(q.q + " has a " + delta + "-day gap, expected " + gap);
@@ -558,13 +565,14 @@ for (const [q, days] of seenOn) {
 const maxDepth = 7 * Math.max(...Object.values(TIERS).map(t => t.points)) * METRES_PER_POINT;
 if (maxDepth !== 7000) fail1("max depth is " + maxDepth + ", expected 7000");
 const easeMin = Math.min(...easeSums), easeMax = Math.max(...easeSums);
+if (easeMin < 96 || easeMax > 100) fail1("day ease range is " + easeMin + " to " + easeMax + ", expected 96 to 100");
 if (easeMax - easeMin > 6) fail1("day ease spread is " + (easeMax - easeMin) + " (" + easeMin + " to " + easeMax + ")");
 
 /* ---------- 6. optional day listing ---------- */
 
 if (showDays) {
   console.log("Day        Questions (each offers 10/15/30/60/85/100)                              Ease");
-  for (let i = 0; i < Math.min(showDays, 60); i += 1) {
+  for (let i = 0; i < Math.min(showDays, 120); i += 1) {
     const set = buildQuestions(dayStr(i));
     console.log(dayStr(i) + "  " + set.map(q => q.q).join(" | ") + "  " + easeSums[i] + "  max 700");
   }
@@ -578,4 +586,4 @@ if (fail.length) {
   for (const f of fail) console.log(" - " + f);
   process.exit(1);
 }
-console.log("PASS " + ALL.length + " questions, " + answerCount + " answers, " + typoCount + " typos, " + crossCount + " cross words, " + nearCross + " near misses, " + normalCross + " normal cross forms, table 24 days, 60 days clean, ease " + easeMin + "-" + easeMax + ", 7000 m, " + ms + " ms");
+console.log("PASS " + ALL.length + " questions, " + answerCount + " answers, " + typoCount + " typos, " + crossCount + " cross words, " + nearCross + " near misses, " + normalCross + " normal cross forms, table 120 days, 120 days clean, ease " + easeMin + "-" + easeMax + ", 7000 m, " + ms + " ms");
