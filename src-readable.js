@@ -868,6 +868,7 @@ window.Art = (function () {
     hit: hit,
     reset: reset,
     quality: function () { return quality; },
+    depth: function () { return s.shown; },
     zoneAt: zoneFor
   };
 })();
