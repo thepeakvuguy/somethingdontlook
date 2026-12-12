@@ -807,7 +807,8 @@ window.Art = (function () {
 
     /* daylight: a bright mouth above the timber */
     var sky = g.createLinearGradient(0, 0, 0, 128);
-    sky.addColorStop(0, "#ffeec4");
+    sky.addColorStop(0, "rgba(255,238,196,0)");
+    sky.addColorStop(0.16, "#ffeec4");
     sky.addColorStop(0.28, "#e8bb7c");
     sky.addColorStop(0.68, "#8a5c30");
     sky.addColorStop(1, "rgba(60,36,16,0)");
@@ -1789,7 +1790,7 @@ window.Art = (function () {
         g.lineTo(-12 + (W + 24) * p / 8, by - scroll + bh + Math.sin(ph + p * 0.9 + 1.4) * amp);
       }
       g.closePath();
-      g.fillStyle = light ? rgba(lit(tone, 0.16), 0.1) : "rgba(0,0,0,0.14)";
+      g.fillStyle = light ? rgba(lit(tone, 0.18), 0.16) : "rgba(0,0,0,0.2)";
       g.fill();
     }
 
@@ -1820,9 +1821,9 @@ window.Art = (function () {
       var r = 80 + hash(mi * 8.3) * 110;
       tone = rockAt((mi * 260) / PX_PER_M);
       var stone = g.createRadialGradient(mx - r * 0.35, my - r * 0.45, r * 0.08, mx, my, r);
-      stone.addColorStop(0, rgb(scale(tone, 0.62)));
-      stone.addColorStop(0.5, rgb(scale(tone, 0.4)));
-      stone.addColorStop(0.82, rgb(scale(tone, 0.3)));
+      stone.addColorStop(0, rgb(scale(tone, 0.72)));
+      stone.addColorStop(0.5, rgb(scale(tone, 0.44)));
+      stone.addColorStop(0.82, rgb(scale(tone, 0.28)));
       stone.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = stone;
       g.fillRect(mx - r, my - r, r * 2, r * 2);
@@ -1840,6 +1841,28 @@ window.Art = (function () {
         g.fillStyle = "rgba(255,240,215,0.06)";
         g.fillRect(jxx + 1, Math.round(jy + i), 1, 2);
       }
+    }
+
+    /* a mid-distance rock shelf, one per screen, gives the face a step */
+    for (var si = Math.floor(top / 520) - 1; si <= Math.floor(bottom / 520) + 1; si += 1) {
+      var sy2 = si * 520 + hash(si * 3.9) * 180 - scroll;
+      var sw2 = W * (0.35 + hash(si * 5.1) * 0.4);
+      var sx2 = hash(si * 7.3) * (W - sw2);
+      var sh2 = 14 + hash(si * 9.1) * 16;
+      tone = rockAt((si * 520) / PX_PER_M);
+      g.beginPath();
+      g.moveTo(sx2, sy2 + sh2);
+      for (p = 0; p <= 6; p += 1) {
+        g.lineTo(sx2 + sw2 * p / 6, sy2 + Math.round(hash(si * 11.7 + p) * 6));
+      }
+      g.lineTo(sx2 + sw2, sy2 + sh2);
+      g.closePath();
+      g.fillStyle = rgb(scale(tone, 0.5));
+      g.fill();
+      g.fillStyle = rgba(lit(tone, 0.3), 0.6);
+      g.fillRect(sx2, sy2 + 1, sw2, 2);
+      g.fillStyle = "rgba(0,0,0,0.35)";
+      g.fillRect(sx2, sy2 + sh2 - 2, sw2, 3);
     }
 
     /* dark cracks and pale mineral veins */
@@ -2488,7 +2511,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=83";
+  var BANK_URL = "./bank.js?v=84";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
@@ -3718,7 +3741,9 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     chime("copy");
 
     function done(ok) {
-      button.textContent = ok ? "Copied \u2713" : "Select and copy";
+      var label = button.querySelector(".btn-label");
+      if (label) { label.textContent = ok ? "Copied \u2713" : "Select and copy"; }
+      else { button.textContent = ok ? "Copied \u2713" : "Select and copy"; }
       button.classList.toggle("copied", ok);
       if (ok) {
         var spark = document.createElement("i");
@@ -3735,7 +3760,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
         window.setTimeout(function () { if (spark.parentNode) { spark.parentNode.removeChild(spark); } }, 700);
       }
       window.setTimeout(function () {
-        button.textContent = "Copy result";
+        var back = button.querySelector(".btn-label");
+        if (back) { back.textContent = "Copy result"; } else { button.textContent = "Copy result"; }
         button.classList.remove("copied");
       }, 1600);
     }
@@ -4136,6 +4162,15 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     $("btn-share").addEventListener("click", copyShare);
     $("btn-pass").addEventListener("click", function (event) { chime("pass"); pass(); });
     $("btn-other").addEventListener("click", switchMode);
+
+    var shareBtn = $("btn-share");
+    if (shareBtn) {
+      var shareLabel = document.createElement("span");
+      shareLabel.className = "btn-label";
+      shareLabel.textContent = shareBtn.textContent;
+      shareBtn.textContent = "";
+      shareBtn.appendChild(shareLabel);
+    }
 
     var soundBtn = $("btn-sound");
     if (soundBtn) {
