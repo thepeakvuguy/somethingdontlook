@@ -60,7 +60,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is 35.3 KB raw and 12.3 KB gzip; `bank.js` is 96.4 KB raw and 43.6 KB gzip. Before the start screen is usable the phone needs about 59.6 KB raw or 25.6 KB gzip (index, app and fonts); the bank is requested after the first paint. A full visit weighs about 156.0 KB raw and 69.3 KB compressed.
+- `index.html` is 16.8 KB raw and 5.0 KB gzip; the button is ready from the HTML, so the document alone is 5.4 KB on the wire before Start can be tapped. `app.js` is 35.7 KB raw and 12.4 KB gzip; `bank.js` is 96.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 61.0 KB raw or 25.4 KB gzip; the bank is requested after the first paint. A full visit weighs about 157.4 KB raw and 68.0 KB compressed (71.3 KB on the wire).
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
@@ -76,9 +76,9 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
   the canvas element never gets a CSS transform (Safari drops `image-rendering: pixelated`
   under a transform), the shake moves the drawing inside the canvas, and the context asks for
   `alpha: false` so the layer is opaque.
-- The start button is disabled in the HTML and enabled when the shell boots. The bank can
-  still be arriving; Start then shows “Loading the cave…” and opens the first question as
-  soon as the bank lands.
+- The start button is enabled in the HTML, before `app.js` arrives. A tap shows
+  “Loading the cave…” and starts the bank download; the shell then picks up the tap and
+  opens the first question as soon as the bank lands. The button is never frozen.
 - Safari 15 has no `overscroll-behavior`. A passive touch guard stops the downward drag at
   the top of the page, which is the gesture that triggers pull-to-refresh.
 - The answer field is 20px (iOS does not zoom on focus) and turns off autocapitalise,

@@ -27,10 +27,13 @@ function objectAt(start, text) {
   throw new Error("unclosed object");
 }
 function arrayAt(start) {
+  return arrayAtIn(src, start);
+}
+function arrayAtIn(text, start) {
   let d = 0;
-  for (let i = start; i < src.length; i += 1) {
-    if (src[i] === "[") d += 1;
-    else if (src[i] === "]") { d -= 1; if (d === 0) return src.slice(start, i + 1); }
+  for (let i = start; i < text.length; i += 1) {
+    if (text[i] === "[") d += 1;
+    else if (text[i] === "]") { d -= 1; if (d === 0) return text.slice(start, i + 1); }
   }
   throw new Error("unclosed array");
 }
@@ -80,16 +83,45 @@ const appPath = path.join(path.dirname(srcPath), "app.js");
 if (!fs.existsSync(appPath)) fail1("app.js is missing");
 else {
   const appSrc = fs.readFileSync(appPath, "utf8");
-  const appMatch = appSrc.match(/var BANK\s*=\s*\{/);
-  if (!appMatch) fail1("app.js has no compact bank");
-  else {
-    const appBank = eval("(" + objectAt(appMatch.index + appMatch[0].indexOf("{"), appSrc) + ")");
-    if (JSON.stringify(BANK) !== JSON.stringify(appBank)) fail1("app.js bank is stale; rebuild app.js");
+  if (/var BANK\s*=\s*\{/.test(appSrc)) fail1("app.js still contains the bank; rebuild it split");
+}
+const bankPath = path.join(path.dirname(srcPath), "bank.js");
+let bankBooted = null;
+if (!fs.existsSync(bankPath)) fail1("bank.js is missing");
+else {
+  const bankSrc = fs.readFileSync(bankPath, "utf8");
+  try {
+    const sandbox = { window: {} };
+    vm.runInNewContext(bankSrc, sandbox);
+    bankBooted = sandbox.window.QUIRK;
+    if (!bankBooted || !bankBooted.pools) fail1("bank.js does not boot");
+    else if (JSON.stringify(bankBooted.pools) !== JSON.stringify(DATA.pools)) fail1("bank.js bank is stale; rebuild bank.js");
+  } catch (error) {
+    fail1("bank.js does not boot: " + error.message);
   }
 }
 const rotMatch = src.match(/var ROTATION\s*=\s*\[/);
 const ROTATION = rotMatch ? eval(arrayAt(rotMatch.index + rotMatch[0].indexOf("["))) : null;
 if (!ROTATION) { console.error("FAIL: no ROTATION table"); process.exit(1); }
+if (bankBooted && JSON.stringify(bankBooted.rotation) !== JSON.stringify(ROTATION)) fail1("bank.js table is stale; rebuild bank.js");
+
+const versionDir = path.dirname(srcPath);
+const appSrc = fs.readFileSync(appPath, "utf8");
+const indexSrc = fs.readFileSync(path.join(versionDir, "index.html"), "utf8");
+const swSrc = fs.readFileSync(path.join(versionDir, "sw.js"), "utf8");
+const versionHit = (text, re) => (text.match(re) || [])[1] || null;
+const versions = {
+  source: versionHit(src, /BANK_URL = "\.\/bank\.js\?v=(\d+)"/),
+  app: versionHit(appSrc, /bank\.js\?v=(\d+)/),
+  indexApp: versionHit(indexSrc, /app\.js\?v=(\d+)/),
+  indexBank: versionHit(indexSrc, /bank\.js\?v=(\d+)/),
+  swCache: versionHit(swSrc, /CACHE = "quirk-v(\d+)"/),
+  swApp: versionHit(swSrc, /app\.js\?v=(\d+)/),
+  swBank: versionHit(swSrc, /bank\.js\?v=(\d+)/)
+};
+if (Object.values(versions).some(v => !v) || new Set(Object.values(versions)).size !== 1) {
+  fail1("version mismatch: " + JSON.stringify(versions));
+}
 eval([grab("norm"), grab("numberVocab"), grab("parseNumbers"), grab("canonNumbers"), grab("wordsForNumber"), grab("compact"), grab("isLetter"), grab("keyForms"), grab("pluralForms"), grab("knownAnswers"), grab("isKnownAnswer"), grab("oneEdit"), grab("typoEntries"), grab("typoFor"), grab("lookup"), grab("stem"), grab("headsFor"), grab("tierFor"), grab("mod"), grab("dayKey"), grab("dayNumber"), grab("buildQuestions")].join("\n"));
 
 const A = DATA.pools.a, B = DATA.pools.b, C = DATA.pools.c;
