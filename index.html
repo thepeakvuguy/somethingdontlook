@@ -7,12 +7,12 @@
 <meta name="description" content="QUIRK is a free daily guessing game. Seven questions, 25 seconds to answer each one, and the rarest answer wins.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b0908'/%3E%3Crect x='3' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='11' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='2' y='4' width='12' height='8' fill='%23f2b544'/%3E%3Crect x='4' y='6' width='8' height='4' fill='%23ffe9a8'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%237a4a12'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%237a4a12'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#1e150e">
-<link rel="preload" href="./fonts/ps2p.woff2?v=81" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="./fonts/pixelify.woff2?v=81" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/ps2p.woff2?v=82" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/pixelify.woff2?v=82" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face {
   font-family: "Press Start 2P";
-  src: url("./fonts/ps2p.woff2?v=81") format("woff2");
+  src: url("./fonts/ps2p.woff2?v=82") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -20,7 +20,7 @@
 
 @font-face {
   font-family: "Pixelify Sans";
-  src: url("./fonts/pixelify.woff2?v=81") format("woff2");
+  src: url("./fonts/pixelify.woff2?v=82") format("woff2");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -385,14 +385,16 @@ body.is-free .mode-tag { display: inline; }
   text-transform: uppercase;
   cursor: pointer;
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), inset 0 4px 0 rgba(255, 255, 255, .4), 0 4px 0 #000;
-  transition: transform .06s steps(1), box-shadow .06s steps(1);
+  transition: transform 120ms cubic-bezier(.2, 1.6, .4, 1), box-shadow 120ms ease, background 120ms ease;
+  position: relative;
+  overflow: hidden;
 }
 
 .btn:hover { background: var(--btn-hover); }
 
 .btn:active {
-  transform: translateY(4px);
-  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), inset 0 4px 0 rgba(255, 255, 255, .3), 0 0 0 #000;
+  transform: translateY(2px) scale(.96);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), inset 0 4px 0 rgba(255, 255, 255, .3), 0 2px 0 #000;
 }
 
 .btn:disabled {
@@ -710,6 +712,8 @@ body.is-free .mode-tag { display: inline; }
   .meta { letter-spacing: .1em; }
   /* On a narrow screen the mode word alone is clearer than a cut-off number. */
   body.is-free #dive-label { display: none; }
+  #dive-label { display: none; }
+  .sound { padding: 4px 6px; }
 }
 
 /* Type steps in whole pixels, never fluid sizes. */
@@ -736,12 +740,77 @@ body.is-free .mode-tag { display: inline; }
   .start .btn { width: auto; padding-left: 32px; padding-right: 32px; }
 }
 
+
+/* ---------------- feel ---------------- */
+
+.card { position: relative; overflow: hidden; }
+.card::before, .card::after { content: ""; position: absolute; pointer-events: none; }
+.card::after { inset: 0; opacity: 0; background: var(--flash, #fff); }
+.card.fx-flash::after { animation: fx-flash 150ms ease-out; }
+.card::before {
+  top: 0; bottom: 0; left: -45%; width: 45%; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 244, 214, .22), transparent);
+}
+.card.fx-sweep::before { animation: fx-sweep 380ms ease-out; }
+
+@keyframes fx-flash { 0% { opacity: .45; } 55% { opacity: .38; } 100% { opacity: 0; } }
+@keyframes fx-sweep { 0% { left: -45%; opacity: 0; } 15% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+
+.btn.fx-spring { animation: fx-spring 220ms cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes fx-spring {
+  0% { transform: translateY(2px) scale(.96); }
+  55% { transform: translateY(-1px) scale(1.015); }
+  100% { transform: none; }
+}
+
+.stamp.punch { animation: fx-punch 260ms cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes fx-punch {
+  0% { transform: scale(.55); opacity: .2; }
+  70% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.fx-bit {
+  position: absolute; width: 4px; height: 4px; margin: -2px 0 0 -2px;
+  pointer-events: none; animation: fx-bit 620ms ease-out forwards;
+}
+@keyframes fx-bit {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(.35); opacity: 0; }
+}
+
+.fx-spark {
+  position: absolute; width: 3px; height: 3px; margin: -1px;
+  pointer-events: none; animation: fx-spark 520ms ease-in forwards;
+}
+@keyframes fx-spark {
+  0% { transform: translate(0, 0); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+
+.fx-ripple {
+  position: absolute; width: 10px; height: 10px; margin: -5px; border-radius: 50%;
+  background: rgba(255, 255, 255, .5); pointer-events: none;
+  animation: fx-ripple 460ms ease-out forwards;
+}
+@keyframes fx-ripple { 0% { transform: scale(1); opacity: .55; } 100% { transform: scale(16); opacity: 0; } }
+
+.btn.copied { background: var(--accent-2); }
+#screen-end { position: relative; }
+
+.sound {
+  font-family: var(--pixel); font-size: 8px; letter-spacing: .1em;
+  padding: 6px 8px; border: 2px solid var(--line); background: var(--input);
+  color: var(--dim); cursor: pointer;
+}
+.sound[aria-pressed="true"] { color: var(--accent); }
+
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
 </style>
 <noscript><style>#btn-start { display: none; }</style></noscript>
-<script defer src="./app.js?v=81"></script>
+<script defer src="./app.js?v=82"></script>
 </head>
 <body>
 
@@ -755,6 +824,7 @@ body.is-free .mode-tag { display: inline; }
     <div class="meta">
       <span class="mode-tag" id="mode-tag">Unlimited</span>
       <span id="dive-label">DIVE #1</span>
+      <button class="sound" id="btn-sound" type="button" aria-pressed="true" aria-label="Sound">SND ON</button>
     </div>
   </header>
 
@@ -856,7 +926,7 @@ body.is-free .mode-tag { display: inline; }
       if (window.__QUIRK_BANK_STARTED) { return; }
       window.__QUIRK_BANK_STARTED = true;
       var script = document.createElement("script");
-      script.src = "./bank.js?v=81";
+      script.src = "./bank.js?v=82";
       script.async = true;
       script.onload = function () { window.__QUIRK_EARLY_BANK_FAILED = false; };
       script.onerror = function () {
