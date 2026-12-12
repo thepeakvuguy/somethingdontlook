@@ -1108,6 +1108,8 @@ var ROTATION = [
   var lastOn = -1;
   var lastHot = null;
   var countTimer = 0;
+  var updateReady = false;
+  var updateReloading = false;
 
   /* ---------- helpers ---------- */
 
@@ -1675,7 +1677,11 @@ var ROTATION = [
       window.Art.mood(depth > 0 ? "cheer" : "sad");
     }
     countUp(depth);
-    registerWorker();
+    var registered = registerWorker();
+    if (registered && registered.then) {
+      registered.then(checkForUpdate, function () {});
+    }
+    if (updateReady) { showUpdateNote(); }
   }
 
   function countUp(target) {
@@ -1824,6 +1830,68 @@ var ROTATION = [
     }
   }
 
+  /* ---------- update ---------- */
+
+  function reloadForUpdate() {
+    if (updateReloading) { return; }
+    updateReloading = true;
+    window.location.reload();
+  }
+
+  function showUpdateNote() {
+    var note = $("update-note");
+    if (!note) { return; }
+    note.textContent = "A new version is ready. It will load the next time you open QUIRK.";
+    note.hidden = false;
+  }
+
+  function markUpdateReady() {
+    updateReady = true;
+    if (run.phase === "typing" || run.phase === "reveal") {
+      showUpdateNote();
+    }
+  }
+
+  function applyUpdate() {
+    if (!updateReady || updateReloading) { return; }
+    if (run.phase === "idle" || run.phase === "done") {
+      reloadForUpdate();
+    } else {
+      showUpdateNote();
+    }
+  }
+
+  function watchWorker(worker) {
+    if (!worker) { return; }
+    function checkState() {
+      if (worker.state === "installed" && navigator.serviceWorker.controller) {
+        markUpdateReady();
+      }
+    }
+    worker.addEventListener("statechange", checkState);
+    checkState();
+  }
+
+  function watchRegistration(reg) {
+    if (!reg || watchRegistration.reg === reg) { return; }
+    watchRegistration.reg = reg;
+    reg.addEventListener("updatefound", function () { watchWorker(reg.installing); });
+    watchWorker(reg.installing);
+    if (reg.waiting) { markUpdateReady(); }
+  }
+
+  function checkForUpdate() {
+    if (!("serviceWorker" in navigator) || !navigator.serviceWorker.getRegistration) { return; }
+    if (run.phase !== "idle" && run.phase !== "done") { return; }
+    try {
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (!reg) { return; }
+        watchRegistration(reg);
+        return reg.update();
+      }).catch(function () {});
+    } catch (error) { /* keep the game */ }
+  }
+
   /* ---------- boot ---------- */
 
   function warn(text) {
@@ -1859,6 +1927,11 @@ var ROTATION = [
     buildFuse();
     setDay();
     $("dive-label").textContent = "Dive #" + DIVE_NO;
+    if ("serviceWorker" in navigator) {
+      try {
+        navigator.serviceWorker.addEventListener("controllerchange", applyUpdate);
+      } catch (error) { /* keep the game */ }
+    }
 
     var saved = loadRun();
     if (saved) {
@@ -1870,10 +1943,14 @@ var ROTATION = [
       $("dive-label").textContent = "Dive #" + (saved.dive || DIVE_NO);
       show("end");
       if (window.Art) { window.Art.setDepth(saved.depth); }
-      registerWorker();
+      var registered = registerWorker();
+      if (registered && registered.then) {
+        registered.then(checkForUpdate, function () {});
+      }
     } else {
       show("start");
       if (window.Art) { window.Art.reset(); }
+      checkForUpdate();
     }
 
     button.textContent = "Begin descent";
@@ -1912,7 +1989,10 @@ var ROTATION = [
     }
     window.setInterval(releaseDay, 60000);
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "visible") { releaseDay(); }
+      if (document.visibilityState !== "visible") { return; }
+      releaseDay();
+      checkForUpdate();
+      applyUpdate();
     });
 
     if (document.fonts && document.fonts.ready) {
@@ -1928,14 +2008,18 @@ var ROTATION = [
     window.QUIRK_READY = true;
   }
 
-  /* Repeat visits load from the cache. Register after a dive, never during one. */
+  /* Repeat visits load from the cache. Register after a dive, never during one.
+     An existing worker is checked at boot and when the tab comes back. */
   function registerWorker() {
     if (registerWorker.done || !("serviceWorker" in navigator)) { return; }
     registerWorker.done = true;
     try {
-      navigator.serviceWorker.register("./sw.js").catch(function () {});
+      var promise = navigator.serviceWorker.register("./sw.js");
+      promise.then(watchRegistration, function () {});
+      return promise;
     } catch (error) {
       registerWorker.done = false;
+      return null;
     }
   }
 
