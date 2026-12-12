@@ -907,6 +907,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var ANSWER_MS = 25000;
   var FUSE_BLOCKS = 22;
   var STORE_KEY = "quirk.dive.v1";
+  var PARTIAL_KEY = "quirk.partial.v1";
 
   var DATA = window.QUIRK;
   var QUESTIONS = [];
@@ -1110,6 +1111,7 @@ var ROTATION = [
   var countTimer = 0;
   var updateReady = false;
   var updateReloading = false;
+  var updateChecking = false;
 
   /* ---------- helpers ---------- */
 
@@ -1546,6 +1548,7 @@ var ROTATION = [
   function ask() {
     var question = QUESTIONS[run.index];
     run.phase = "typing";
+    savePartial();
 
     $("qcount").textContent = "Question " + (run.index + 1) + "/" + QUESTIONS.length;
     $("question").textContent = question.q;
@@ -1664,6 +1667,7 @@ var ROTATION = [
 
   function finish() {
     run.phase = "done";
+    clearPartial();
     var depth = depthOf(run.points);
     var saved = saveRun({ date: run.day || dayKey(), at: Date.now(), dive: run.dive || DIVE_NO, points: run.points, depth: depth, results: run.results });
     run.saved = !!saved;
@@ -1833,6 +1837,45 @@ var ROTATION = [
     }
   }
 
+  /* A manual reload in a dive resumes at the question it interrupted.
+     Only finished answers are kept; the current question starts again. */
+  function savePartial() {
+    try {
+      sessionStorage.setItem(PARTIAL_KEY, JSON.stringify({
+        date: run.day || dayKey(), dive: run.dive || DIVE_NO,
+        index: run.index, points: run.points, results: run.results
+      }));
+    } catch (error) { /* play without resume */ }
+  }
+
+  function clearPartial() {
+    try { sessionStorage.removeItem(PARTIAL_KEY); } catch (error) { /* ignore */ }
+  }
+
+  function loadPartial() {
+    try {
+      var raw = sessionStorage.getItem(PARTIAL_KEY);
+      if (!raw) { return null; }
+      var value = JSON.parse(raw);
+      if (!value || typeof value !== "object") { return null; }
+      if (typeof value.date !== "string" || value.date !== dayKey()) { return null; }
+      if (typeof value.dive !== "number" || !isFinite(value.dive) || value.dive < 1) { return null; }
+      if (typeof value.index !== "number" || value.index < 0 || value.index >= QUESTIONS.length) { return null; }
+      if (!Array.isArray(value.results) || value.results.length !== value.index) { return null; }
+      if (typeof value.points !== "number" || !isFinite(value.points) || value.points < 0 || value.points > 700) { return null; }
+      var total = 0;
+      for (var i = 0; i < value.results.length; i += 1) {
+        if (!validResult(value.results[i])) { return null; }
+        if (value.results[i].question !== QUESTIONS[i].q) { return null; }
+        total += value.results[i].points;
+      }
+      if (total !== value.points) { return null; }
+      return value;
+    } catch (error) {
+      return null;
+    }
+  }
+
   /* ---------- update ---------- */
 
   function reloadForUpdate() {
@@ -1886,13 +1929,18 @@ var ROTATION = [
   function checkForUpdate() {
     if (!("serviceWorker" in navigator) || !navigator.serviceWorker.getRegistration) { return; }
     if (run.phase !== "idle" && run.phase !== "done") { return; }
+    if (updateChecking) { return; }
+    updateChecking = true;
+    function done() { updateChecking = false; }
     try {
       navigator.serviceWorker.getRegistration().then(function (reg) {
         if (!reg) { return; }
         watchRegistration(reg);
         return reg.update();
-      }).catch(function () {});
-    } catch (error) { /* keep the game */ }
+      }).catch(function () {}).then(done, done);
+    } catch (error) {
+      done();
+    }
   }
 
   /* ---------- boot ---------- */
@@ -1940,6 +1988,7 @@ var ROTATION = [
     if (saved) {
       run.phase = "done";
       run.saved = true;
+      clearPartial();
       run.points = saved.points;
       run.results = saved.results || [];
       renderEnd(saved.depth);
@@ -1952,9 +2001,24 @@ var ROTATION = [
         registered.then(checkForUpdate, function () {});
       }
     } else {
-      show("start");
-      if (window.Art) { window.Art.reset(); }
-      checkForUpdate();
+      var partial = loadPartial();
+      if (partial) {
+        run.index = partial.index;
+        run.points = partial.points;
+        run.results = partial.results;
+        run.day = partial.date;
+        run.dive = partial.dive;
+        run.phase = "idle";
+        run.saved = false;
+        $("dive-label").textContent = "Dive #" + (partial.dive || DIVE_NO);
+        show("dive");
+        if (window.Art) { window.Art.setDepth(depthOf(run.points)); }
+        ask();
+      } else {
+        show("start");
+        if (window.Art) { window.Art.reset(); }
+        checkForUpdate();
+      }
     }
 
     button.textContent = "Begin descent";
@@ -1995,6 +2059,11 @@ var ROTATION = [
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState !== "visible") { return; }
       releaseDay();
+      checkForUpdate();
+      applyUpdate();
+    });
+    window.addEventListener("pageshow", function (event) {
+      if (!event.persisted) { return; }
       checkForUpdate();
       applyUpdate();
     });
