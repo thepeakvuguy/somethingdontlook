@@ -13,6 +13,7 @@ Live at <https://quir.k.vu>.
 - Your depth carries over between questions, and the cave changes with it.
 - An answer that is not in the list does not count and does not cost points. The clock keeps running.
 - The dive ends after the seventh question. One dive a day is saved in `localStorage`. If storage is blocked or full, the dive still plays and the end screen says the result is not saved. A saved dive is checked before it is shown.
+- After the first load, the cached shell can finish a dive with the network off. A reload offline keeps the saved result and the day lock.
 - A manual reload in a dive resumes at the question it interrupted. Finished answers and depth are kept; the interrupted question starts again.
 - The day changes at local midnight, not UTC. A dive already running keeps its seven questions to the end.
 
@@ -22,7 +23,7 @@ Live at <https://quir.k.vu>.
 - `app.js` — one minified ES5 bundle: cave art, the question data and the game flow, in that order. This is the only script the page loads.
 - `fonts/ps2p.woff2` — Press Start 2P, cut down to the characters the UI uses (2.4 KB).
 - `fonts/pixelify.woff2` — Pixelify Sans variable font, 400 to 700, cut to the UI characters (6.2 KB).
-- `sw.js` — cache worker for repeat visits. It registers after the first finished dive, never during one. A page checks for a newer worker when it opens and when it returns to the front. It reloads once on the start or end screen, never in a dive; if an update arrives mid-dive, the end card says it will load on the next open.
+- `sw.js` — cache worker for repeat visits. It registers at boot so the shell is cached before a dive; a first dive can then finish offline. A page checks for a newer worker when it opens and when it returns to the front. It reloads once on the start or end screen, never in a dive; if an update arrives mid-dive, the end card says it will load on the next open.
 - `src-readable.js` — the readable source: compact bank rows, matcher, rotation table, cave art and game flow. The bank expands at boot.
 - `test-bank.js` — the fast bank and rotation check. Run it before any change.
 
@@ -55,7 +56,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 82.8 KB raw, 34.9 KB gzip. One visit weighs about 106.9 KB raw, 48.3 KB compressed and 49.5 KB on the wire.
+- `app.js` is minified: 83.0 KB raw, 34.9 KB gzip. One visit weighs about 107.1 KB raw, 48.4 KB compressed and 49.6 KB on the wire.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
