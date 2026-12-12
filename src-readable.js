@@ -1111,7 +1111,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var FUSE_BLOCKS = 22;
   var STORE_KEY = "quirk.dive.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=65";
+  var BANK_URL = "./bank.js?v=66";
 
   var DATA = window.QUIRK || null;
   var QUESTIONS = [];
@@ -1582,7 +1582,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     var label = $("zone-now");
     if (!label) { return; }
     var narrow = false;
-    try { narrow = window.matchMedia("(max-width: 360px)").matches; } catch (error) { narrow = false; }
+    try { narrow = window.matchMedia("(max-width: 480px)").matches; } catch (error) { narrow = false; }
     label.textContent = narrow ? zone.short : zone.name;
     label.classList.remove("pulse");
     void label.offsetWidth;
@@ -1688,7 +1688,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     savePartial();
 
     var narrow = false;
-    try { narrow = window.matchMedia("(max-width: 360px)").matches; } catch (error) { narrow = false; }
+    try { narrow = window.matchMedia("(max-width: 480px)").matches; } catch (error) { narrow = false; }
     $("qcount").textContent = (narrow ? "Q " : "Question ") + (run.index + 1) + "/" + QUESTIONS.length;
     $("question").textContent = question.q;
     $("hint").textContent = question.hint || "";
