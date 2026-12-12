@@ -6,7 +6,7 @@ Live at <https://quir.k.vu>.
 
 ## How a dive works
 
-- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 62 (32 plain, 24 place, 6 award) with 2,616 accepted answers spread evenly over the six tiers, and no question comes back until the rest of its pool has been used. Each question takes common plurals and "lake / river / mount" forms. The four plain questions come first, then the two place questions, then the award question.
+- Seven questions a day, the same questions for everyone. The set is picked by the local date from a bank of 62 (32 plain, 24 place, 6 award) with 2,620 accepted answers spread evenly over the six tiers. A 24-day table sets the order: a plain question returns after 8 days, a place question after 12 and an award question after 6, so the rest of its pool comes first. No day has two questions with the same answer or the same subject, and the easy-answer count per day stays between 96 and 99. Each question takes common plurals and "lake / river / mount" forms. The four plain questions come first, then the two place questions, then the award question.
 - One answer per question, typed in under 25 seconds. The clock starts when the field appears.
 - Every answer in the list has a tier: Grit 10, Shale 15, Quartz 30, Silver 60, Gold 85, Quirk 100.
 - One point is 10 metres. Seven perfect answers are 700 points and 7,000 m.
@@ -22,19 +22,24 @@ Live at <https://quir.k.vu>.
 - `fonts/ps2p.woff2` — Press Start 2P, cut down to the characters the UI uses (2.4 KB).
 - `fonts/pixelify.woff2` — Pixelify Sans variable font, 400 to 700 (12 KB).
 - `sw.js` — cache worker for repeat visits. It registers after the first finished dive, never during one.
+- `src-readable.js` — the readable source: bank, matcher, rotation table, cave art and game flow.
+- `test-bank.js` — the fast bank and rotation check. Run it before any change.
 
 ## Editing app.js
 
-The readable sources are not in the repository. `app.js` ships minified.
+Edit `src-readable.js`, then build and check:
 
 ```
-npx terser app.js --format beautify -o /tmp/quirk.js
-# edit /tmp/quirk.js
-npx terser /tmp/quirk.js -c -m --comments false -o app.js
+npx terser src-readable.js -c -m --comments false -o app.js
 node --check app.js
+node test-bank.js
 ```
 
-Then raise the version in `index.html` (fonts and script), in `sw.js` (cache name and asset URLs) and in the `CACHE` constant.
+Then raise the version in `index.html` (script) and in `sw.js` (cache name and asset URLs).
+
+## Test
+
+`node test-bank.js` takes about 0.3 s. It runs all 62 questions through the matcher, checks that common forms, both spellings, plurals and a leading "the" score, and that blanks, near misses, wrong countries and hint words do not. It also checks the 60-day rotation: no shared answer or subject in a day, a fixed gap per pool, and a balanced easy-answer count. `node test-bank.js --days 30` prints a month of sets.
 
 ## Performance
 
@@ -49,7 +54,7 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the zone layers and the scene.
-- `app.js` is minified: 75.8 KB raw, 25.9 KB gzip.
+- `app.js` is minified: about 76 KB raw, 26 KB gzip.
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no

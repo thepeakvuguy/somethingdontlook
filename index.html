@@ -34,7 +34,7 @@
 :root {
   --bg: #0a0806;
   --ink: #f2e7d0;
-  --dim: #a89a80;
+  --dim: #cfbf9e;
   --amber: #f2b544;
   --amber-2: #ffd489;
   --rust: #c4642a;
@@ -132,6 +132,7 @@ body {
   font-size: 8px;
   letter-spacing: .16em;
   color: var(--dim);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .9);
 }
 
 .hidden { display: none !important; }
@@ -147,6 +148,7 @@ body {
   letter-spacing: .18em;
   text-transform: uppercase;
   color: var(--dim);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .9);
 }
 
 .title {
@@ -162,8 +164,9 @@ body {
 .tagline {
   margin: 16px 0 0;
   font-size: 16px;
-  color: #d9c9a8;
+  color: #e6d7b8;
   max-width: 24ch;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .55);
 }
 
 .rules {
@@ -234,7 +237,11 @@ body {
   margin: 16px 0 0;
   font-size: 16px;
   color: var(--dim);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .9);
 }
+
+/* Small labels sit straight on the cave art, so they keep the sand hue at full strength. */
+.meta, .eyebrow, .fine { color: #e9dcc0; }
 
 /* ---------------- card ---------------- */
 
@@ -516,7 +523,7 @@ body {
 }
 </style>
 <noscript><style>#btn-start { display: none; }</style></noscript>
-<script defer src="./app.js?v=19"></script>
+<script defer src="./app.js?v=20"></script>
 </head>
 <body>
 
