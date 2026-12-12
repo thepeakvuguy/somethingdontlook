@@ -117,8 +117,8 @@ Raise `N` in `index.html`, `sw.js` and the cache name in `sw.js` together after 
 
 | Depth | Zone | Panel | Text | Accent | Lowest ratio |
 | --- | --- | --- | --- | --- | --- |
-| 0 m | the entrance | `#1e150e` | `#ffe6c2` | `#f0b24a` | 7.68 |
-| 300 m | the moss passage | `#101a10` | `#e4f0d0` | `#a8d86a` | 8.66 |
+| 0 m | the entrance | `#1e150e` | `#f6ead2` | `#ffcf6b` | 7.68 |
+| 300 m | the moss passage | `#101a10` | `#e9f3d8` | `#b8e07a` | 8.66 |
 | 1,000 m | the dark zone | `#0c1622` | `#e8f1ff` | `#8fd3ff` | 7.83 |
 | 2,500 m | the crystal gallery | `#180f24` | `#f2e8ff` | `#e0a8ff` | 7.02 |
 | 4,500 m | the rift | `#22100b` | `#ffeade` | `#ff9e5e` | 7.70 |
