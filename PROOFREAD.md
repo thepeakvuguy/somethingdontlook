@@ -1,6 +1,6 @@
 # Proofread: the 58 new questions
 
-Checked as a player against the old 62 questions. No question was replaced. Answers are listed by tier; the matcher also accepts a leading "the" on any title and common plurals. Obvious missing answers were added as Quartz so the daily ease count stays 96–100.
+Checked as a player against the old 62 questions. No question was replaced. The bank has 4,062 stored answer forms in six tiers; the matcher also accepts a leading "the", common plurals, and apostrophe/spacing variants when exactly one key has the same compact form (McDonald's, Xi'an, Schindlers List, ET). Obvious missing answers were added as Quartz so the daily ease count stays 96–100.
 
 ## Plain
 
@@ -170,7 +170,7 @@ Hint: A chain that sells quick food.
 - Gold (2): hesburger, jollibee
 - Quirk (1): mos burger
 
-Check: No change. Clear, broad category; every listed answer fits.
+Check: McDonald's is accepted through the compact form rule; no duplicate stored key.
 
 ### A46 Name a supermarket.
 Hint: A shop that sells food.
@@ -297,12 +297,12 @@ Hint: A thing used to fight.
 
 - Grit (5): bomb, bow and arrow, gun, knife, sword
 - Shale (10): axe, cannon, club, grenade, mace, missile, pistol, rifle, spear, tank
-- Quartz (4): crossbow, halberd, katana, rapier
+- Quartz (5): bow, crossbow, halberd, katana, rapier
 - Silver (3): flamethrower, machine gun, mortar
 - Gold (2): ballista, trebuchet
 - Quirk (1): atlatl
 
-Check: No change. Clear, broad category; every listed answer fits.
+Check: Added bow as Quartz.
 
 ### A57 Name a US president.
 Hint: A US president, any of them.
@@ -359,12 +359,12 @@ Hint: Any city or town, not only the capital.
 
 - Grit (5): calgary, montreal, ottawa, toronto, vancouver
 - Shale (9): edmonton, halifax, hamilton, kitchener, quebec city, regina, saskatoon, st john s, winnipeg
-- Quartz (5): kelowna, mississauga, thunder bay, victoria, windsor
+- Quartz (5): kelowna, mississauga, quebec, thunder bay, windsor
 - Silver (3): charlottetown, fredericton, sudbury
 - Gold (2): whitehorse, yellowknife
 - Quirk (1): red deer
 
-Check: Added Victoria. Victoria was removed from the African-capital list so no day shares an answer.
+Check: Added Quebec. Victoria stays only on the African-capital question (Seychelles), so the two questions cannot share an answer in one day.
 
 ### B26 Name a city or town in Brazil.
 Hint: Any city or town, not only the capital.
@@ -400,7 +400,7 @@ Hint: Any city or town, not only the capital.
 - Gold (2): fuzhou, nanning
 - Quirk (1): guilin
 
-Check: Added Hong Kong as Quartz.
+Check: Added Hong Kong as Quartz; Xi'an is accepted by the compact rule.
 
 ### B29 Name a city or town in Mexico.
 Hint: Any city or town, not only the capital.
@@ -419,12 +419,12 @@ Hint: Any city or town, not only the capital.
 
 - Grit (5): kazan, moscow, novosibirsk, saint petersburg, yekaterinburg
 - Shale (9): chelyabinsk, krasnoyarsk, nizhny novgorod, omsk, perm, rostov on don, samara, ufa, voronezh
-- Quartz (4): krasnodar, saratov, tyumen, volgograd
+- Quartz (5): krasnodar, saratov, st petersburg, tyumen, volgograd
 - Silver (3): irkutsk, tomsk, vladivostok
 - Gold (2): kaliningrad, sochi
 - Quirk (1): murmansk
 
-Check: Wording now says city or town because the list includes towns.
+Check: Added St Petersburg as Quartz.
 
 ### B31 Name a city or town in Egypt.
 Hint: Any city or town, not only the capital.
@@ -479,12 +479,12 @@ Hint: Any city or town, not only the capital.
 
 - Grit (5): athens, heraklion, larissa, patras, thessaloniki
 - Shale (9): alexandroupoli, chania, ioannina, kavala, lamia, rhodes, serres, trikala, volos
-- Quartz (3): corfu, kalamata, kos
+- Quartz (4): corfu, kalamata, kos, mykonos
 - Silver (2): nafplio, piraeus
 - Gold (2): elefsina, veria
 - Quirk (1): drama
 
-Check: Santorini and Mykonos are islands, not cities, so they were removed. The wording now allows towns.
+Check: Santorini is an island and stays removed. Mykonos is a town and was restored; the wording now allows towns.
 
 ### B36 Name a city or town in Turkey.
 Hint: Any city or town, not only the capital.
@@ -611,24 +611,24 @@ Hint: A named beach or beach resort.
 
 - Grit (5): bondi beach, copacabana, ipanema, miami beach, waikiki beach
 - Shale (10): blackpool, bournemouth, brighton, jumeirah, kuta, malibu, palm beach, patong, santa monica, venice beach
-- Quartz (4): boracay, maya bay, nha trang, seven mile beach
+- Quartz (6): bondi, boracay, maya bay, nha trang, seven mile beach, waikiki
 - Silver (3): canggu, seminyak, tulum
 - Gold (2): sanya, varadero
 - Quirk (1): bora bora
 
-Check: Widened to beach resort because the list includes resort destinations. Phi Phi and Palawan were replaced with Maya Bay and Seven Mile Beach.
+Check: Widened to beach resort because the list includes resort destinations. Phi Phi and Palawan were replaced with Maya Bay and Seven Mile Beach; Bondi and Waikiki short forms were added.
 
 ### B47 Name a canal.
 Hint: A named canal.
 
 - Grit (5): corinth canal, erie canal, kiel canal, panama canal, suez canal
-- Shale (10): amsterdam canal, bruges canal, gota canal, grand canal, manchester ship canal, rideau canal, suzhou canal, volga don canal, welland canal, white sea canal
+- Shale (10): damse vaart, gota canal, grand canal, herengracht, jiangnan canal, manchester ship canal, rideau canal, volga don canal, welland canal, white sea canal
 - Quartz (4): birmingham canal, caledonian canal, kennet and avon canal, leeds and liverpool canal
 - Silver (3): danube black sea canal, houston ship channel, sault ste marie canal
 - Gold (2): mittellandkanal, rhine main danube canal
 - Quirk (1): albert canal
 
-Check: No change. Clear, broad category; every listed answer fits.
+Check: Replaced the generic Amsterdam, Bruges and Suzhou descriptions with named canals: Herengracht, Damse Vaart and Jiangnan Canal.
 
 ## Award
 
@@ -642,7 +642,7 @@ Hint: Any film that won this Oscar.
 - Gold (2): lord of the rings the return of the king, saving private ryan
 - Quirk (2): american beauty, hurt locker
 
-Check: Wrong winners Chicago and Gladiator removed; Forrest Gump, Schindler's List and Braveheart added.
+Check: Wrong winners Chicago and Gladiator removed; Forrest Gump, Schindler's List and Braveheart added. Schindlers List without the apostrophe is accepted by the compact rule.
 
 ### C7 Name a film that won Best Actor.
 Hint: Any film that won this Oscar.
@@ -685,12 +685,12 @@ Hint: Any film that won this Oscar.
 
 - Grit (3): jaws, lion king, star wars
 - Shale (7): black panther, e t, finding nemo, la la land, lord of the rings the fellowship of the ring, titanic, up
-- Quartz (4): dances with wolves, english patient, grand budapest hotel, out of africa
+- Quartz (5): dances with wolves, english patient, et, grand budapest hotel, out of africa
 - Silver (3): gravity, joker, soul
 - Gold (2): dune, life is beautiful
 - Quirk (2): shape of water, social network
 
-Check: No change. Clear, broad category; every listed answer fits.
+Check: ET is accepted by the compact rule against the E.T. key.
 
 ### C11 Name a film that won Best Cinematography.
 Hint: Any film that won this Oscar.
