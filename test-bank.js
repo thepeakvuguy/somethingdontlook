@@ -446,13 +446,14 @@ for (const q of ALL) {
   if (/^Name (an island|a sea or ocean|a desert|a lake)/.test(text)) wrong.push("paris", "france");
   if (/^Name a lake/.test(text)) wrong.push("river victoria");
   if (/^Name a film/.test(text)) wrong.push("home alone");
-  const hintWord = (q.hint.toLowerCase().match(/[a-z]{4,}/g) || []).find(w => !STOP.has(w) && norm(w) !== "");
-  if (hintWord) wrong.push(hintWord);
+  const hintWords = new Set((q.hint.toLowerCase().match(/[a-z]{4,}/g) || []).filter(w => !STOP.has(w) && norm(w) !== ""));
   const keys = Object.keys(q.answers);
   for (const w of wrong) {
     if (!w) { if (scores(q, w)) fail1(q.q + " accepts a blank"); continue; }
-    if (scores(q, w) && !(w === hintWord)) fail1(q.q + " accepts wrong answer: " + w);
-    if (w === hintWord && scores(q, w)) fail1(q.q + " accepts a word from its hint: " + w);
+    if (scores(q, w)) fail1(q.q + " accepts wrong answer: " + w);
+  }
+  for (const word of hintWords) {
+    if (scores(q, word)) fail1(q.q + " accepts a word from its hint: " + word);
   }
   for (const key of keys) {
     if (key.length <= 3 && (scores(q, key + "x") || scores(q, "x" + key))) fail1(q.q + " accepts an extension of short answer " + key);
