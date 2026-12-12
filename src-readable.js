@@ -1101,7 +1101,7 @@ var ROTATION = [
     end: $("screen-end")
   };
 
-  var run = { index: 0, points: 0, results: [], phase: "idle", tick: 0, timeout: 0, day: "", dive: 1 };
+  var run = { index: 0, points: 0, results: [], phase: "idle", tick: 0, timeout: 0, day: "", dive: 1, saved: false };
   var fuseEl = $("fuse");
   var fuseBlocks = [];
   var lastZone = "";
@@ -1534,7 +1534,7 @@ var ROTATION = [
     window.clearInterval(countTimer);
     window.clearTimeout(refuseTimer);
     setDay();
-    run = { index: 0, points: 0, results: [], phase: "idle", tick: 0, timeout: 0, day: dayKey(), dive: DIVE_NO };
+    run = { index: 0, points: 0, results: [], phase: "idle", tick: 0, timeout: 0, day: dayKey(), dive: DIVE_NO, saved: false };
     $("dive-label").textContent = "Dive #" + DIVE_NO;
     lastZone = "";
     if (window.Art) { window.Art.reset(); }
@@ -1666,6 +1666,7 @@ var ROTATION = [
     run.phase = "done";
     var depth = depthOf(run.points);
     var saved = saveRun({ date: run.day || dayKey(), at: Date.now(), dive: run.dive || DIVE_NO, points: run.points, depth: depth, results: run.results });
+    run.saved = !!saved;
     loadedDay = dayKey();
     renderEnd(depth);
     if (!saved) {
@@ -1856,7 +1857,7 @@ var ROTATION = [
 
   function applyUpdate() {
     if (!updateReady || updateReloading) { return; }
-    if (run.phase === "idle" || run.phase === "done") {
+    if (run.phase === "idle" || (run.phase === "done" && run.saved)) {
       reloadForUpdate();
     } else {
       showUpdateNote();
@@ -1938,6 +1939,7 @@ var ROTATION = [
     var saved = loadRun();
     if (saved) {
       run.phase = "done";
+      run.saved = true;
       run.points = saved.points;
       run.results = saved.results || [];
       renderEnd(saved.depth);
