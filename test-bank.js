@@ -44,12 +44,11 @@ function grab(name) {
   throw new Error("unclosed function " + name);
 }
 
-const w = {};
-const bankMatch = src.match(/window\.QUIRK\s*=\s*\{/);
-if (!bankMatch) { console.error("FAIL: no window.QUIRK in " + srcPath); process.exit(1); }
-const srcBank = objectAt(bankMatch.index + bankMatch[0].indexOf("{"));
-eval("w.QUIRK = " + srcBank);
-const DATA = w.QUIRK;
+const bankMatch = src.match(/var BANK\s*=\s*\{/);
+if (!bankMatch) { console.error("FAIL: no BANK in " + srcPath); process.exit(1); }
+const BANK = eval("(" + objectAt(bankMatch.index + bankMatch[0].indexOf("{")) + ")");
+eval(grab("makeBank"));
+const DATA = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(BANK.c) } };
 const tierMatch = src.match(/var TIERS\s*=\s*\{/);
 if (!tierMatch) { console.error("FAIL: no TIERS in " + srcPath); process.exit(1); }
 const TIERS = eval("(" + objectAt(tierMatch.index + tierMatch[0].lastIndexOf("{")) + ")");
@@ -64,11 +63,11 @@ const appPath = path.join(path.dirname(srcPath), "app.js");
 if (!fs.existsSync(appPath)) fail1("app.js is missing");
 else {
   const appSrc = fs.readFileSync(appPath, "utf8");
-  const appMatch = appSrc.match(/window\.QUIRK\s*=\s*\{/);
-  if (!appMatch) fail1("app.js has no bank");
+  const appMatch = appSrc.match(/var BANK\s*=\s*\{/);
+  if (!appMatch) fail1("app.js has no compact bank");
   else {
     const appBank = eval("(" + objectAt(appMatch.index + appMatch[0].indexOf("{"), appSrc) + ")");
-    if (JSON.stringify(DATA) !== JSON.stringify(appBank)) fail1("app.js bank is stale; rebuild app.js");
+    if (JSON.stringify(BANK) !== JSON.stringify(appBank)) fail1("app.js bank is stale; rebuild app.js");
   }
 }
 const rotMatch = src.match(/var ROTATION\s*=\s*\[/);
@@ -221,7 +220,7 @@ for (const [text, words] of Object.entries({
   "Name a football team.": ["dallas cowboys"],
   "Name a film that won Best Director.": ["forrest gump", "schindler s list", "braveheart"],
   "Name a film that won Best Actress.": ["erin brockovich"],
-  "Name a beach.": ["maya bay", "seven mile beach"]
+  "Name a beach or beach resort.": ["maya bay", "seven mile beach"]
 })) {
   const q = get(text);
   for (const word of words) if (!scores(q, word)) fail1(q.q + " refuses common answer " + word);
@@ -230,8 +229,8 @@ for (const [text, words] of Object.entries({
   "Name a film that won Best Director.": ["chicago", "gladiator"],
   "Name a film that won Best Actress.": ["gravity"],
   "Name a capital city in Oceania.": ["koror"],
-  "Name a city in Greece.": ["santorini", "mykonos"],
-  "Name a beach.": ["phi phi", "palawan"]
+  "Name a city or town in Greece.": ["santorini", "mykonos"],
+  "Name a beach or beach resort.": ["phi phi", "palawan"]
 })) {
   const q = get(text);
   for (const word of words) if (scores(q, word)) fail1(q.q + " accepts wrong answer " + word);
