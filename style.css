@@ -4,11 +4,7 @@
    The cave canvas uses its own integer scale k, so one art pixel is k screen pixels. */
 
 :root {
-  --u: 4px;
   --bg: #0a0806;
-  --panel: #17120c;
-  --panel-2: #1e1810;
-  --line: #4a3a26;
   --ink: #f2e7d0;
   --dim: #a89a80;
   --amber: #f2b544;
@@ -28,6 +24,8 @@ html, body {
   padding: 0;
   min-height: 100%;
 }
+
+html { scrollbar-gutter: stable; }
 
 body {
   background: var(--bg);
@@ -102,7 +100,7 @@ body {
 
 /* ---------------- start ---------------- */
 
-.start { padding-top: 4vh; }
+.start { padding-top: 32px; }
 
 .eyebrow {
   margin: 0 0 12px;
@@ -179,7 +177,7 @@ body {
 
 .btn:active {
   transform: translateY(4px);
-  box-shadow: inset 0 -2px 0 rgba(122, 68, 12, .55), inset 0 4px 0 rgba(255, 240, 190, .5), 0 0 0 #000;
+  box-shadow: inset 0 -4px 0 rgba(122, 68, 12, .55), inset 0 4px 0 rgba(255, 240, 190, .5), 0 0 0 #000;
 }
 
 .btn:disabled {
@@ -197,17 +195,6 @@ body {
   margin: 16px 0 0;
   font-size: 16px;
   color: var(--dim);
-}
-
-.link {
-  background: none;
-  border: 0;
-  padding: 0;
-  font: inherit;
-  color: var(--amber);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  cursor: pointer;
 }
 
 /* ---------------- card ---------------- */
@@ -259,7 +246,7 @@ body {
 }
 
 @keyframes zonePulse {
-  0% { color: var(--amber-2); transform: translateY(-2px); }
+  0% { color: var(--amber-2); transform: translateY(-4px); }
   40% { color: var(--pink); transform: translateY(0); }
   100% { color: var(--dim); transform: translateY(0); }
 }
@@ -277,8 +264,8 @@ body {
   font-size: 24px;
   line-height: 1.2;
   color: #fdf3dd;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, .7);
-  min-height: 2.4em;
+  text-shadow: 0 4px 0 rgba(0, 0, 0, .7);
+  min-height: 80px;
 }
 
 .hint {
@@ -331,7 +318,7 @@ body {
 }
 
 #answer::placeholder { color: #6b5c46; }
-#answer:focus { outline: 4px solid var(--amber); outline-offset: 2px; }
+#answer:focus { outline: 4px solid var(--amber); outline-offset: 0; }
 #answer:disabled { opacity: .55; }
 
 #answer-form .btn { flex: 0 0 auto; padding: 16px 24px; }
@@ -348,7 +335,8 @@ body {
   font-size: 12px;
   line-height: 1.5;
   letter-spacing: .04em;
-  white-space: nowrap;
+  white-space: normal;
+  max-width: 100%;
   color: #1a1206;
   background: var(--amber);
   box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .25), 0 4px 0 #000;
@@ -365,7 +353,7 @@ body {
 
 @keyframes slam {
   0% { transform: translateY(-16px) scale(1.15); }
-  70% { transform: translateY(2px) scale(.98); }
+  70% { transform: translateY(4px) scale(.98); }
   100% { transform: translateY(0) scale(1); }
 }
 
@@ -454,7 +442,7 @@ body {
   .zone-now { display: none; }
   .depth-now { font-size: 12px; }
   .card { padding: 16px; }
-  .question { min-height: 2.4em; }
+  .question { min-height: 80px; }
   #answer-form .btn { flex: 1 1 100%; }
 }
 

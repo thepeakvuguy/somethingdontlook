@@ -213,13 +213,21 @@
     var stamp = $("reveal-tier");
     stamp.className = "stamp";
 
+    var line = $("reveal-line");
+
     if (hit) {
       stamp.classList.add(hit.tier.css);
       stamp.textContent = hit.tier.name + " · " + points + " pts · +" + metres(depthOf(points));
-      $("reveal-line").textContent = "\u201c" + answer + "\u201d counts. " + zoneFor(depthOf(run.points)).note;
+      line.textContent = "\u201c" + answer + "\u201d counts.";
       if (window.Art) {
-        window.Art.descendTo(depthOf(run.points), 1600);
+        window.Art.descendTo(depthOf(run.points), 1600, function () {
+          noteZone(depthOf(run.points));
+          line.textContent = "\u201c" + answer + "\u201d counts. " + zoneFor(depthOf(run.points)).note;
+        });
         window.Art.hit(hit.id === "quirk");
+      } else {
+        noteZone(depthOf(run.points));
+        line.textContent = "\u201c" + answer + "\u201d counts. " + zoneFor(depthOf(run.points)).note;
       }
     } else {
       stamp.classList.add("tier-miss");
@@ -231,7 +239,7 @@
     }
 
     $("depth-now").textContent = metres(depthOf(run.points));
-    noteZone(depthOf(run.points));
+    if (!hit) { noteZone(depthOf(run.points)); }
     $("btn-next").focus();
   }
 

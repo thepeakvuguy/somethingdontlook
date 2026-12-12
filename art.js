@@ -1,7 +1,6 @@
 window.Art = (function () {
   "use strict";
 
-  var REF = 320;        /* design width of the cave */
   var MAX_DEPTH = 7000; /* 7 questions x 100 points x 10 m */
   var W = 320;
   var H = 200;
@@ -26,7 +25,7 @@ window.Art = (function () {
     t: 0
   };
 
-  var cam = { from: 0, to: 0, start: 0, dur: 0, on: false };
+  var cam = { from: 0, to: 0, start: 0, dur: 0, on: false, onLand: null };
 
   var reduce = false;
   try {
@@ -625,7 +624,13 @@ window.Art = (function () {
       var p = Math.min(1, (now - cam.start) / cam.dur);
       var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       s.shown = cam.from + (cam.to - cam.from) * e;
-      if (p >= 1) { cam.on = false; s.shown = cam.to; }
+      if (p >= 1) {
+        cam.on = false;
+        s.shown = cam.to;
+        var land = cam.onLand;
+        cam.onLand = null;
+        if (land) { land(); }
+      }
     } else {
       s.shown += (s.depth - s.shown) * Math.min(1, dt / 180);
       if (Math.abs(s.depth - s.shown) < 0.4) { s.shown = s.depth; }
@@ -648,7 +653,7 @@ window.Art = (function () {
 
   /* Integer scale: every art pixel is exactly k screen pixels, so nothing blurs. */
   function resize() {
-    var cw = window.innerWidth;
+    var cw = document.documentElement.clientWidth || window.innerWidth;
     var ch = window.innerHeight;
     var k = Math.floor(cw / 300);
     k = Math.max(2, Math.min(6, k));
@@ -688,17 +693,24 @@ window.Art = (function () {
     s.depth = Math.max(0, Math.min(MAX_DEPTH, metres));
     s.shown = s.depth;
     cam.on = false;
+    cam.onLand = null;
   }
 
-  /* Camera travels down to the new depth, the way the dive should read. */
-  function descendTo(metres, ms) {
+  /* Camera travels down to the new depth, the way the dive should read.
+     onLand runs when the fall ends, so labels can wait for the camera. */
+  function descendTo(metres, ms, onLand) {
     var target = Math.max(0, Math.min(MAX_DEPTH, metres));
-    if (reduce) { setDepth(target); return; }
+    if (reduce) {
+      setDepth(target);
+      if (onLand) { onLand(); }
+      return;
+    }
     cam.from = s.shown;
     cam.to = target;
     cam.start = performance.now();
     cam.dur = ms || 1500;
     cam.on = true;
+    cam.onLand = onLand || null;
     s.depth = target;
     s.mood = "fall";
     s.moodEnd = performance.now() + cam.dur;
