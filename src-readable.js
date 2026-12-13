@@ -500,111 +500,6 @@ window.Art = (function () {
 
   }
 
-  /* A standing cluster of prisms on the wall. Large enough to read at 1:1. */
-  function drawCrystalCluster(g, w, item) {
-    var iy = Math.max(0, Math.min(WORLD_H - 1, Math.round(item.y)));
-    var l = wallL[iy] || 20;
-    var r = wallR[iy] || 20;
-    var depth = item.y / PX_PER_M;
-    var inward = 18 + Math.floor(hash(item.seed * 1.7) * 28);
-    var x = item.side === 0 ? l + inward : w - r - inward;
-    var warm = depth > 4250;
-    var tone = warm
-      ? { hi: "#ffc79a", body: "#d4642e", dark: "#6d2408", tip: "#fff0d8", wet: "#ffffff" }
-      : { hi: "#dcbcff", body: "#9a6cda", dark: "#4a2c72", tip: "#ffffff", wet: "#ffffff" };
-    glowSpot(g, x, item.y - 14, 72, warm ? "rgba(255,130,40,0.18)" : "rgba(190,130,255,0.2)");
-    glowSpot(g, x, item.y - 14, 40, warm ? "rgba(255,160,70,0.24)" : "rgba(208,158,255,0.26)");
-    g.fillStyle = "rgba(0,0,0,0.34)";
-    g.fillRect(x - 10, item.y + 1, 26, 3);
-    var n = 5 + Math.floor(hash(item.seed * 2.9) * 3);
-    for (var i = 0; i < n; i += 1) {
-      var cx = x + Math.round((i - (n - 1) / 2) * 6) + Math.floor(hash(item.seed + i * 3.1) * 3);
-      var ch = 18 + Math.floor(hash(item.seed + i * 5.3) * 34);
-      var cw = 5 + Math.floor(hash(item.seed + i * 7.7) * 5);
-      crystal(g, cx, item.y, ch, cw, tone, 1);
-    }
-    /* one tall master prism to make the cluster read at a glance */
-    crystal(g, x + 3, item.y + 2, 46 + Math.floor(hash(item.seed) * 28), 9, tone, 1);
-  }
-
-  function drawLedge(g, w, item) {
-    var y = item.y;
-    var depth = y / PX_PER_M;
-    var iy = Math.max(0, Math.min(WORLD_H - 1, Math.round(y)));
-    var l = wallL[iy] || 20;
-    var r = wallR[iy] || 20;
-    var side = item.side;
-    var tone = rockAt(depth);
-    var body = scale(tone, 0.86);
-    var dark = scale(tone, 0.4);
-    var hi = lit(tone, 0.5);
-    var len = 34 + Math.floor(hash(item.seed * 1.7) * 52);
-    var th = 14 + Math.floor(hash(item.seed * 2.9) * 14);
-    var baseX = side === 0 ? l - 4 : w - r + 4 - len;
-    var k;
-    for (k = 0; k < th; k += 1) {
-      var shrink = Math.round(k * 0.8);
-      var x = side === 0 ? baseX + shrink : baseX;
-      var ww = Math.max(2, len - shrink);
-      g.fillStyle = k === 0 ? rgb(hi) : (k === th - 1 ? rgb(dark) : (k % 3 === 0 ? rgb(lit(tone, 0.12)) : rgb(body)));
-      g.fillRect(x, y + k, ww, 1);
-      if (k > 1 && k < th - 2 && k % 5 === 0) {
-        g.fillStyle = "rgba(0,0,0,0.24)";
-        g.fillRect(x + 3, y + k, Math.max(1, ww - 5), 1);
-      }
-    }
-    g.fillStyle = rgba(hi, 0.75);
-    g.fillRect(baseX + 1, y - 2, Math.max(2, len - 4), 2);
-    g.fillStyle = "rgba(0,0,0,0.5)";
-    g.fillRect(baseX + 1, y + th, Math.max(2, len - 2), 2);
-    /* wet streak under the shelf */
-    if (hash(item.seed * 4.1) > 0.55) {
-      var wx = baseX + 3 + Math.floor(hash(item.seed * 5.3) * Math.max(1, len - 6));
-      g.fillStyle = "rgba(0,0,0,0.28)";
-      g.fillRect(wx, y + th + 1, 2, 6 + Math.floor(hash(item.seed * 6.1) * 12));
-      g.fillStyle = "rgba(180,220,255,0.18)";
-      g.fillRect(wx, y + th + 1, 1, 4);
-    }
-
-    var st = {
-      body: rgb(scale(tone, 0.94)),
-      hi: rgb(lit(tone, 0.45)),
-      dark: rgb(scale(tone, 0.42)),
-      tip: rgb(mixCol(tone, [228, 236, 240], 0.6)),
-      wet: "rgba(200,232,255,0.7)"
-    };
-    var n = Math.floor(hash(item.seed * 3.3) * 2);
-    for (k = 0; k < n; k += 1) {
-      var sx = baseX + 2 + Math.floor(hash(item.seed + k * 4.4) * Math.max(1, len - 6));
-      var sl = 9 + Math.floor(hash(item.seed + k * 2.2) * 26);
-      spike(g, sx, y + th + 1, sl, 3 + Math.floor(hash(item.seed + k * 5.5) * 5), false, st);
-    }
-    if (hash(item.seed * 7.7) > 0.55) {
-      spike(g, baseX + (len >> 1), y - 2, 7 + Math.floor(hash(item.seed * 8.8) * 14), 4, true, st);
-    }
-
-    var moss = zoneWeight(depth, 1);
-    if (moss > 0.02) {
-      g.globalAlpha = moss;
-      drawMoss(g, baseX, y, len, item.seed);
-      g.globalAlpha = 1;
-    }
-
-    var fungi = zoneWeight(depth, 2);
-    if (fungi > 0.02) {
-      g.globalAlpha = fungi;
-      drawFungi(g, baseX, y - 1, len, item.seed);
-      g.globalAlpha = 1;
-    }
-
-    var crystals = zoneWeight(depth, 3);
-    if (crystals > 0.02 && depth > 2300) {
-      g.globalAlpha = crystals;
-      drawCrystals(g, baseX, y + 1, len, item.seed, depth);
-      g.globalAlpha = 1;
-    }
-  }
-
   function wood(g, x, y, w, h, vertical) {
     var i;
     g.fillStyle = "#332a1c";
@@ -652,7 +547,7 @@ window.Art = (function () {
     var l = wallL[iy] || 20;
     var r = wallR[iy] || 20;
     var span = w - l - r;
-    var inset = Math.round(span * 0.22);
+    var inset = Math.round(span * 0.05);
     var x0 = l + inset;
     var x1 = w - r - inset;
     if (x1 - x0 < 26) { return; }
@@ -1218,21 +1113,23 @@ window.Art = (function () {
     var x;
     var i;
     if (x1 - x0 < 24) { return; }
-    for (x = x0; x < x1 - 4; x += 8) {
+    for (x = x0; x < x1 - 4; x += 9) {
       g.fillStyle = "#1d1106";
-      g.fillRect(x, y + 5, 7, 3);
+      g.fillRect(x, y + 6, 8, 4);
       g.fillStyle = "#54381c";
-      g.fillRect(x, y + 5, 6, 1);
+      g.fillRect(x, y + 6, 7, 2);
       g.fillStyle = "#6b5438";
-      g.fillRect(x + 1, y + 5, 2, 1);
+      g.fillRect(x + 1, y + 6, 3, 1);
     }
     for (i = 0; i < 2; i += 1) {
-      var ry = y + (i ? 8 : 1);
+      var ry = y + (i ? 9 : 1);
       g.fillStyle = "#2a1409";
-      g.fillRect(x0, ry + 1, x1 - x0, 2);
+      g.fillRect(x0, ry + 2, x1 - x0, 2);
       g.fillStyle = "#7a3c1e";
-      g.fillRect(x0, ry + 1, x1 - x0, 1);
+      g.fillRect(x0, ry + 1, x1 - x0, 2);
       g.fillStyle = "#b06a38";
+      g.fillRect(x0, ry, x1 - x0, 2);
+      g.fillStyle = "#d08a52";
       g.fillRect(x0, ry, x1 - x0, 1);
       for (x = x0 + 3; x < x1 - 2; x += 11) {
         g.fillStyle = hash2(x, y) > 0.55 ? "rgba(60,28,12,0.85)" : "rgba(196,132,74,0.5)";
@@ -1459,36 +1356,34 @@ window.Art = (function () {
   function drawPool(g, w, item) {
     var y = item.y;
     var side = item.side;
-    var len = 70 + Math.floor(hash2(item.seed, 4) * 22);
-    var x0 = drawShelf(g, w, y + 20, side, len, 12);
-    var x1 = x0 + len - 12;
+    var len = 74 + Math.floor(hash2(item.seed, 4) * 22);
+    var x0 = drawShelf(g, w, y + 34, side, len, 14);
     var i;
-    /* the basin is worn into the shelf */
+    /* a worn basin, 26 px of water that catches the lamp */
     g.fillStyle = "rgba(0,0,0,0.55)";
-    g.fillRect(x0 + 8, y + 8, len - 20, 12);
-    for (i = 0; i < 9; i += 1) {
-      var wid = len - 24 - Math.round(i * 1.2);
-      g.fillStyle = "rgba(" + (16 + i * 2) + "," + (30 + i * 3) + "," + (36 + i * 3) + ",0.9)";
-      g.fillRect(x0 + 12 + Math.round(i * 0.6), y + 8 + i, Math.max(4, wid), 1);
+    g.fillRect(x0 + 6, y + 6, len - 16, 30);
+    for (i = 0; i < 26; i += 1) {
+      var t = i / 26;
+      var wid = len - 20 - Math.round(i * 0.9);
+      g.fillStyle = "rgb(" + Math.round(18 - t * 10) + "," + Math.round(38 - t * 20)
+        + "," + Math.round(44 - t * 22) + ")";
+      g.fillRect(x0 + 10 + Math.round(i * 0.45), y + 8 + i, Math.max(6, wid), 1);
     }
-    /* the lamp on the water: warm bars and a bright edge */
-    for (i = 0; i < 5; i += 1) {
-      var rx = x0 + 18 + i * 7;
-      g.fillStyle = i % 2 ? "rgba(255,196,110,0.55)" : "rgba(255,228,170,0.32)";
-      g.fillRect(rx, y + 11, 2, 5);
+    g.fillStyle = "rgba(200,240,246,0.7)";
+    g.fillRect(x0 + 11, y + 8, len - 26, 1);
+    for (i = 0; i < 4; i += 1) {
+      g.fillStyle = "rgba(255,206,140,0.5)";
+      g.fillRect(x0 + 16 + i * 9, y + 11 + i * 2, 3, 1);
     }
-    g.fillStyle = "rgba(255,226,170,0.8)";
-    g.fillRect(x0 + 14, y + 8, len - 34, 1);
-    g.fillStyle = "rgba(190,230,255,0.35)";
-    g.fillRect(x0 + 20, y + 15, 8, 1);
-    g.fillRect(x0 + 42, y + 13, 5, 1);
-    /* wet rim and drips off the front */
+    g.fillStyle = "rgba(190,230,255,0.3)";
+    g.fillRect(x0 + 22, y + 20, 9, 1);
+    g.fillRect(x0 + 40, y + 26, 6, 1);
     g.fillStyle = rgb(lit(rockAt(y / PX_PER_M), 0.3));
-    g.fillRect(x0 + 10, y + 7, len - 22, 1);
-    g.fillStyle = "rgba(180,220,255,0.3)";
-    g.fillRect(x0 + 16, y + 21, 2, 4 + Math.floor(hash2(item.seed, 6) * 6));
-    g.fillRect(x0 + len - 24, y + 21, 1, 5);
-    glowSpot(g, x0 + len * 0.5, y + 10, 46, "rgba(255,170,80,0.16)");
+    g.fillRect(x0 + 8, y + 5, len - 18, 1);
+    g.fillStyle = "rgba(180,220,255,0.35)";
+    g.fillRect(x0 + 14, y + 33, 2, 4);
+    g.fillRect(x0 + len - 22, y + 33, 1, 6);
+    glowSpot(g, x0 + len * 0.5, y + 14, 52, "rgba(255,170,80,0.18)");
   }
 
   function drawRubble(g, w, item) {
@@ -1544,16 +1439,16 @@ window.Art = (function () {
     g.fillStyle = "rgba(0,0,0,0.5)";
     g.fillRect(left, y - 16, width, 2);
     var st = {
-      body: rgb(scale(tone, 0.55)),
-      hi: rgb(lit(tone, 0.3)),
-      dark: rgb(scale(tone, 0.35)),
+      body: rgb(scale(tone, 0.72)),
+      hi: rgb(lit(tone, 0.46)),
+      dark: rgb(scale(tone, 0.34)),
       tip: "rgba(220,236,245,0.7)",
       wet: "rgba(200,232,255,0.55)"
     };
     for (i = 0; i < 7; i += 1) {
       var sx = left + 6 + Math.floor(hash2(i, item.seed) * (width - 14));
-      var sl = 12 + Math.floor(hash2(i + 3, item.seed) * 34);
-      spike(g, sx, y - 15, sl, 4 + (i % 3), false, st);
+      var sl = 16 + Math.floor(hash2(i + 3, item.seed) * 36);
+      spike(g, sx, y - 15, sl, 5 + (i % 4), false, st);
       if (i % 3 === 0) {
         g.fillStyle = "rgba(180,220,255,0.5)";
         g.fillRect(sx + 2, y - 15 + sl + 1, 1, 1);
@@ -1758,8 +1653,9 @@ window.Art = (function () {
     /* water fills the shaft: a bright surface, then depth */
     for (k = 0; k < 138; k += 1) {
       var t = k / 138;
-      g.fillStyle = "rgb(" + Math.round(20 - t * 11) + "," + Math.round(67 - t * 42) + "," + Math.round(78 - t * 47) + ")";
-      g.fillRect(cx - (sw >> 1) + 1, top + 8 + k, sw - 2, 1);
+      g.fillStyle = "rgb(" + Math.round(17 - t * 9) + "," + Math.round(52 - t * 36) + "," + Math.round(60 - t * 41) + ")";
+      var taper = Math.round(k * 0.06);
+      g.fillRect(cx - (sw >> 1) + 1 + taper, top + 8 + k, sw - 2 - taper * 2, 1);
     }
     g.fillStyle = "rgba(150,222,236,0.55)";
     g.fillRect(cx - (sw >> 1) + 2, top + 8, sw - 4, 1);
@@ -1788,10 +1684,8 @@ window.Art = (function () {
     }
     /* the zone glow on the water */
     var z = zoneFor(depth);
-    g.fillStyle = "rgba(" + z.glow[0] + "," + z.glow[1] + "," + z.glow[2] + ",0.1)";
-    g.fillRect(cx - (sw >> 1) + 2, top + 10, sw - 4, 40);
-    g.fillStyle = "rgba(120,200,220,0.07)";
-    g.fillRect(cx - (sw >> 1) + 1, top + 30, sw - 2, 100);
+    g.fillStyle = "rgba(" + z.glow[0] + "," + z.glow[1] + "," + z.glow[2] + ",0.05)";
+    g.fillRect(cx - (sw >> 1) + 2, top + 10, sw - 4, 30);
 
     /* a ladder going down into the water */
     var lx = cx - 18;
@@ -1919,7 +1813,7 @@ window.Art = (function () {
       g.fillStyle = "rgba(255,140,50,0.5)";
       g.fillRect(left + 6, top2 + 52, right - left - 12, 1);
     } else if (item.kind === "roots") {
-      drawRoots(g, w, y - 120, item.seed, 16, 90);
+      drawRoots(g, w, y - 120, item.seed, 8, 70);
       drawFungi(g, left + 8, y - 10, 26, item.seed + 2.2);
       drawMoss(g, left + 4, y - 6, 22, item.seed + 4.4);
       glowSpot(g, w * 0.5, y, 60, "rgba(120,170,90,0.08)");
@@ -2288,12 +2182,14 @@ window.Art = (function () {
         if (strata > 0.4) { lvl -= 0.7; }
         lvl -= (x / cw) * 1.9;
         var lit = relX + relY * 0.6 > 0;
-        if (bd < 1.4 && bid > 0.42) {
+        if (bd < 1.5 && bid > 0.36) {
           lvl = 0.05;
-        } else if (bd < 2.6 && lit) {
-          lvl += 1.4;
-        } else if (bd < 2.6 && bid > 0.72) {
-          lvl -= 0.9;
+        } else if (bd < 3.1 && lit) {
+          lvl += 2.1;
+        } else if (bd < 3.1 && bid > 0.66) {
+          lvl -= 1.15;
+        } else if (bd < 6 && !lit) {
+          lvl -= 0.35;
         }
         var gr = hash2(x + 131, wy * 7 + 17);
         if (gr > 0.977) { lvl += 1.0; } else if (gr < 0.02) { lvl -= 0.9; }
