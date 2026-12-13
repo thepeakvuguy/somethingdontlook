@@ -58,14 +58,14 @@ Target: iPhone 6s Plus, iOS 15, 2 GB RAM, slow mobile link.
 - Fonts are self-hosted, subset and preloaded. No request to Google.
 - CSS is inline. The document needs no stylesheet round trip.
 - One deferred shell script at first paint, one background bank request after it, one origin.
-- The cave is drawn from the depth itself, every frame: one continuous rock face with soft strata, boulders, joints and cracks. There is no baked tile, so there is no tile join, no seam and no repeating block pattern at any depth. The wall tables are 6,900 rows of two numbers, about 55 KB of memory, and the frame stays at 60 fps on a phone.
+- The cave is painted from the depth itself, one art pixel at a time, into 64-pixel bands that are cached. Each plate of rock is a cell of a jittered grid: one flat tone, a cut facet, a dark joint and a lit edge on the lamp side. A second, much larger grid gives big masses, and rock beds, cracks, wet streaks, grit and small pressed stones finish the face. There is no baked tile, so there is no tile join, no seam and no repeating block pattern at any depth. The wall tables are 6,900 rows of two numbers, about 55 KB of memory, and the frame stays at 60 fps on a phone.
 - The camera puts your own depth just below the question card. It reads the card's height at the start of each question and slides that lead smoothly, so landmarks are in view when you pass them on a phone and on a desktop.
-- The vignette and the lamp glows are built once per size. The wall gradients are made per frame; at this size that is cheap.
+- The vignette and the lamp glows are built once per size. A band of rock costs about 2 ms to paint and is kept in a 36-band cache; a full phone screen is 14 bands the first time and none after that.
 - Cave props (portal, ladders, timber, landmarks, chambers, moss, fungi, crystals, lava falls, rift walls) are drawn from their fixed world positions each frame, in front of the wall. The swinging ropes, the lamp, motes, drips and glints are live.
 - The fuse has 22 blocks over 25 s, so it updates about once a second, not every frame.
 - The cave stops while the tab is hidden, and it settles when the system asks for reduced motion.
 - A resize waits 150 ms and rebuilds nothing when the size did not change. A small height change (the mobile URL bar) keeps the wall; only a width change rebuilds the wall tables.
-- `index.html` is 23.6 KB raw and 6.6 KB gzip; the button is ready from the HTML, so the document alone is 6.6 KB on the wire before Start can be tapped. `app.js` is 78.7 KB raw and 26.6 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 40.4 KB gzip; the bank is requested after the first paint. A full visit weighs about 189 KB raw and 85.4 KB compressed (85.4 KB on the wire). The old v73 cave was 19.8 KB gzip of app.js; the landmarks, chambers, passing props, lantern light, the procedural wall and the answer effects add 6.8 KB gzip.
+- `index.html` is 26.3 KB raw and 7.2 KB gzip; the button is ready from the HTML, so the document alone is 7.2 KB on the wire before Start can be tapped. `app.js` is 87.3 KB raw and 29.2 KB gzip; `bank.js` is 94.4 KB raw and 43.6 KB gzip. A full shell plus fonts is about 46 KB gzip; the bank is requested after the first paint. A full visit weighs about 210 KB raw and 87.2 KB compressed (87.2 KB on the wire).
 - `sw.js` keeps the versioned files for repeat visits. GitHub Pages does not allow custom cache headers; the version tag (`?v=N`) is what makes an update show.
 - The cave watches its own frame time. If 54 of 72 frames arrive over 24 ms, it drops a level:
   fewer particles and no shake. A second slow window drops another level: one mote in three, no
@@ -134,8 +134,8 @@ The palette and the cave features blend over 200 m at each boundary, 100 m befor
 
 One world, 6,900 art px tall, is 9,200 m of cave at `PX_PER_M = 0.75` (a 7,000 m dive uses 5,250 px). A 1,000 m dive moves the camera 750 art px through the same rock, so the entrance, shaft, crystal gallery and rift are places on one map, not slides.
 
-- **Entrance:** daylight, a full timber portal with braces, rails, a cart and a lamp at the mouth.
-- **Shaft:** stacked rock plates on the near and far walls with lit tops and dark bases, big boulders, layered ledges, wall ladders, square-set timber frames with iron straps and hanging lanterns, and a broken support below 3,800 m.
+- **Entrance:** an arch of daylight with a rough rock lip, a light beam and dust, a black timber head frame with braces and a lamp, and a ladder climbing out of sight. The mouth stays at the top of the view for the first 150 m, then fades.
+- **Shaft:** painted rock at two scales, near walls that are darker and sharper with a lit lip, and far rock that is hazier. Square-set timber frames, wall ladders, rails with sleepers, spikes and a set of points, ore carts on a shelf, a wall of hand tools, lit lamps on posts, hanging stalactites, wet streaks, pools of water that catch the lamp, rubble piles and glowing crystal clusters all sit at fixed depths.
 - **Moss passage:** green vines and moss on the lower walls.
 - **Dark zone:** glowing blue fungi and the first deep drop.
 - **Crystal gallery:** large violet prisms in front of the timber, with a bright tip and a dark base.
