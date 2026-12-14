@@ -2874,7 +2874,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=87";
+  var BANK_URL = "./bank.js?v=88";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
@@ -2939,6 +2939,31 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
       }
     }
     return picked;
+  }
+
+  /* Unlimited draws from every question in the bank, in a shuffled bag.
+     No question repeats until the bag is empty, then a fresh shuffle starts.
+     The first draw of a new bag never repeats the last question shown. */
+  function shuffleBag(list) {
+    for (var i = list.length - 1; i > 0; i -= 1) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = list[i];
+      list[i] = list[j];
+      list[j] = t;
+    }
+    return list;
+  }
+
+  function freeBag(previous) {
+    var pools = DATA.pools;
+    var bag = shuffleBag([].concat(pools.a, pools.b, pools.c));
+    if (previous && bag.length > 1 && bag[0].q === previous.q) {
+      var j = 1 + Math.floor(Math.random() * (bag.length - 1));
+      var t = bag[0];
+      bag[0] = bag[j];
+      bag[j] = t;
+    }
+    return bag;
   }
 
   function setDay() {
@@ -3692,8 +3717,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
       if (free) {
         var best = loadFree();
         note.textContent = best
-          ? "No day lock. Best unlimited: " + metres(best.best.depth) + ". Daily result kept apart."
-          : "No day lock. Play as often as you like. Daily result kept apart.";
+          ? "No day lock, no end. Random questions until you stop. Best unlimited: " + metres(best.best.depth) + ". Daily dive kept apart."
+          : "No day lock, no end. Random questions until you stop. Daily dive kept apart.";
       } else {
         note.textContent = "One dive a day. Same questions for everyone.";
       }
@@ -3765,8 +3790,11 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     window.clearTimeout(refuseTimer);
     setDay();
     var free = MODE === "free";
+    /* Daily always uses today's fixed set; unlimited starts a fresh bag that
+       holds every question in the bank. */
+    QUESTIONS = free ? freeBag(null) : buildQuestions(dayKey());
     run = { index: 0, points: 0, results: [], phase: "idle", tick: 0, timeout: 0, day: dayKey(), dive: DIVE_NO, saved: false, replay: !!isReplay && !free, reloaded: false, kept: null, free: free };
-    $("dive-label").textContent = "Dive #" + DIVE_NO;
+    $("dive-label").textContent = free ? "Unlimited" : "Dive #" + DIVE_NO;
     lastZone = "";
     if (window.Art) { window.Art.reset(); }
     show("dive");
@@ -3792,7 +3820,9 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
 
     var narrow = false;
     try { narrow = window.matchMedia("(max-width: 480px)").matches; } catch (error) { narrow = false; }
-    $("qcount").textContent = (narrow ? "Q " : "Question ") + (run.index + 1) + "/" + QUESTIONS.length;
+    $("qcount").textContent = run.free
+      ? (narrow ? "Unlimited · Q " : "Unlimited · Question ") + (run.index + 1)
+      : (narrow ? "Q " : "Question ") + (run.index + 1) + "/" + QUESTIONS.length;
     $("question").textContent = question.q;
     $("hint").textContent = question.hint || "";
     $("depth-now").textContent = metres(depthOf(run.points));
@@ -3801,7 +3831,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     $("answer").disabled = false;
     $("btn-submit").disabled = false;
     $("btn-pass").disabled = false;
-    $("btn-next").textContent = run.index === QUESTIONS.length - 1 ? "Surface" : "Descend";
+    $("btn-next").textContent = run.free ? "Next question" : (run.index === QUESTIONS.length - 1 ? "Surface" : "Descend");
+    $("btn-stop").classList.toggle("hidden", !run.free);
     $("answer-form").classList.remove("hidden");
     $("reveal").classList.add("hidden");
     setFuse(1);
@@ -3982,6 +4013,14 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     if (run.phase !== "reveal") { return; }
     /* a held or repeated Enter must not skip past the reveal; a tap always works */
     if (ev && ev.detail === 0 && Date.now() < nextReadyAt) { return; }
+    if (run.free) {
+      run.index += 1;
+      if (run.index >= QUESTIONS.length) {
+        QUESTIONS = QUESTIONS.concat(freeBag(QUESTIONS[QUESTIONS.length - 1]));
+      }
+      ask();
+      return;
+    }
     if (run.index === QUESTIONS.length - 1) {
       finish();
       return;
@@ -4015,6 +4054,16 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
       checkForUpdate();
     }
     if (updateReady) { showUpdateNote(); }
+  }
+
+  /* An unlimited dive ends only when the player stops it. */
+  function stopRun() {
+    if (!run.free || (run.phase !== "typing" && run.phase !== "reveal")) { return; }
+    window.clearInterval(run.tick);
+    window.clearTimeout(run.timeout);
+    window.clearTimeout(refuseTimer);
+    setFuse(0);
+    finish();
   }
 
   function countUp(target) {
@@ -4091,7 +4140,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
       var rank = rankOf(result);
       return rank ? rank.name : "Miss";
     }).join(" · ");
-    return "QUIRK #" + (run.dive || DIVE_NO) + " — " + metres(depthOf(run.points)) + "\n" + names + "\nhttps://quir.k.vu";
+    var head = run.free ? "QUIRK unlimited" : "QUIRK #" + (run.dive || DIVE_NO);
+    return head + " — " + metres(depthOf(run.points)) + "\n" + names + "\nhttps://quir.k.vu";
   }
 
   function copyShare(event) {
@@ -4177,6 +4227,22 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     return total === value.points;
   }
 
+  /* An unlimited run can be any length and reach any depth. It has its own
+     best slot; the daily slot is never written. */
+  function validFreeRun(value) {
+    if (!value || typeof value !== "object") { return false; }
+    if (typeof value.date !== "string" || typeof value.at !== "number" || !isFinite(value.at)) { return false; }
+    if (typeof value.points !== "number" || !isFinite(value.points) || value.points < 0) { return false; }
+    if (typeof value.depth !== "number" || !isFinite(value.depth) || value.depth !== value.points * METRES_PER_POINT) { return false; }
+    if (!Array.isArray(value.results)) { return false; }
+    var total = 0;
+    for (var i = 0; i < value.results.length; i += 1) {
+      if (!validResult(value.results[i])) { return false; }
+      total += value.results[i].points;
+    }
+    return total === value.points;
+  }
+
   function saveRun(value) {
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(value));
@@ -4213,7 +4279,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
       var raw = localStorage.getItem(FREE_KEY);
       if (!raw) { return null; }
       var value = JSON.parse(raw);
-      if (!value || !validRun(value.best)) { return null; }
+      if (!value || !validFreeRun(value.best)) { return null; }
       return value;
     } catch (error) {
       return null;
@@ -4251,6 +4317,9 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   /* A manual reload in a dive resumes at the question it interrupted.
      Only finished answers are kept; the current question starts again. */
   function savePartial() {
+    /* Unlimited draws a new random order on every load, so there is nothing
+       stable to resume. The daily partial still works as before. */
+    if (run.free) { return; }
     if (run.replay) { clearPartial(); return; }
     try {
       sessionStorage.setItem(PARTIAL_KEY, JSON.stringify({
@@ -4521,6 +4590,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     $("btn-share").addEventListener("click", copyShare);
     $("btn-pass").addEventListener("click", function (event) { chime("pass"); pass(); });
     $("btn-other").addEventListener("click", switchMode);
+    $("btn-stop").addEventListener("click", function (event) { chime("next"); stopRun(); });
 
     var shareBtn = $("btn-share");
     if (shareBtn) {
