@@ -28,12 +28,9 @@ window.Art = (function () {
 
   var cam = { from: 0, to: 0, start: 0, dur: 0, on: false, onLand: null };
 
+  /* Always false: every visitor gets the full animation, even when the
+     system asks for less motion. */
   var reduce = false;
-  try {
-    reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch (error) {
-    reduce = false;
-  }
 
   var quality = 0;
   var qCount = 0;
@@ -2893,7 +2890,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=85";
+  var BANK_URL = "./bank.js?v=86";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
@@ -3492,8 +3489,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
 
   /* ---------- feel ---------- */
 
+  /* Never set from the system preference: the effects always play. */
   var REDUCE = false;
-  try { REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (error) { REDUCE = false; }
 
   var soundOn = true;
   try { soundOn = localStorage.getItem("quirk.sound.v1") !== "off"; } catch (error) { soundOn = true; }
