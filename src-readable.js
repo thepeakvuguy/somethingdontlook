@@ -2874,7 +2874,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=88";
+  var BANK_URL = "./bank.js?v=89";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
@@ -3905,6 +3905,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     if (window.Art) { window.Art.puff(); }
 
     function reveal() {
+      /* The run may have been stopped inside the short beat. */
+      if (run.phase !== "reveal") { return; }
       $("reveal").classList.remove("hidden");
       var stamp = $("reveal-tier");
       var line = $("reveal-line");
@@ -3983,6 +3985,8 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     buzz(12);
 
     function reveal() {
+      /* The run may have been stopped inside the short beat. */
+      if (run.phase !== "reveal") { return; }
       $("reveal").classList.remove("hidden");
       var stamp = $("reveal-tier");
       stamp.className = "stamp tier-pass punch";
@@ -4037,7 +4041,14 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     var depth = depthOf(run.points);
     noteZone(depth);
     var entry = { date: run.day || dayKey(), at: Date.now(), dive: run.dive || DIVE_NO, points: run.points, depth: depth, results: run.results };
-    var best = run.free ? saveFreeBest(entry) : saveBest(entry);
+    var best;
+    if (run.free && run.points === 0) {
+      /* A run with no points is not a best. Keep any old best and say so. */
+      var prior = loadFree();
+      best = { saved: true, kept: prior ? prior.best : null };
+    } else {
+      best = run.free ? saveFreeBest(entry) : saveBest(entry);
+    }
     run.saved = best.saved;
     run.kept = best.kept;
     if (run.saved && !run.kept) { chime("best"); }
@@ -4109,7 +4120,9 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     var note;
     if (run.free) {
       note = "Unlimited run. Your daily dive is kept apart and stays safe.";
-      if (run.kept) {
+      if (run.points === 0) {
+        note = "Unlimited run. No points, so no best was saved.";
+      } else if (run.kept) {
         note = "Unlimited run. Your best unlimited dive is still " + metres(run.kept.depth) + ".";
       } else if (run.saved) {
         note = "Unlimited run. New best unlimited dive: saved.";
