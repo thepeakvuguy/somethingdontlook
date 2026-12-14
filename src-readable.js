@@ -28,10 +28,6 @@ window.Art = (function () {
 
   var cam = { from: 0, to: 0, start: 0, dur: 0, on: false, onLand: null };
 
-  /* Always false: every visitor gets the full animation, even when the
-     system asks for less motion. */
-  var reduce = false;
-
   var quality = 0;
   var qCount = 0;
   var qLate = 0;
@@ -39,7 +35,7 @@ window.Art = (function () {
   var qWarm = 30;
 
   function sampleFrame(dt) {
-    if (reduce || quality >= 2) { return; }
+    if (quality >= 2) { return; }
     if (qWarm > 0) { qWarm -= 1; return; }
     qCount += 1;
     qTotal += dt;
@@ -2480,7 +2476,7 @@ window.Art = (function () {
 
   function drawLamp(now) {
     var mix = zoneMix(s.shown);
-    var swing = reduce ? 0 : Math.round(Math.sin(now / 900) * (1 + s.sway * 2));
+    var swing = Math.round(Math.sin(now / 900) * (1 + s.sway * 2));
     var x = Math.round(W * 0.1) + swing;
     /* the lamp hangs just below the card, so its light is always in view */
     var rope = Math.round(s.lead + 34);
@@ -2511,10 +2507,8 @@ window.Art = (function () {
     var step = quality === 0 ? 1 : (quality === 1 ? 2 : 3);
     for (var i = 0; i < motes.length; i += step) {
       var m = motes[i];
-      if (!reduce) {
-        m.y += m.sp * (0.4 + s.dust * 1.6);
-        if (m.y > H) { m.y = 0; m.x = Math.floor(Math.random() * W); }
-      }
+      m.y += m.sp * (0.4 + s.dust * 1.6);
+      if (m.y > H) { m.y = 0; m.x = Math.floor(Math.random() * W); }
       viewCtx.globalAlpha = 0.5;
       if (index === 4) {
         viewCtx.fillStyle = frame % 2 === 0 ? "#ffb066" : "#ff7a3a";
@@ -2530,7 +2524,7 @@ window.Art = (function () {
   }
 
   function drawDrips(dt, index) {
-    if (reduce || quality >= 2) { return; }
+    if (quality >= 2) { return; }
     if (index === 4) { return; }
     dripTimer -= dt;
     if (dripTimer <= 0) {
@@ -2627,7 +2621,7 @@ window.Art = (function () {
 
     var shakeX = 0;
     var shakeY = 0;
-    if (s.shake > 0 && !reduce && quality === 0) {
+    if (s.shake > 0 && quality === 0) {
       shakeX = Math.round((Math.random() - 0.5) * s.shakePx);
       shakeY = Math.round((Math.random() - 0.5) * s.shakePx);
     }
@@ -2695,11 +2689,6 @@ window.Art = (function () {
     sampleFrame(dt);
 
     try { render(now, dt); } catch (error) { window.__ART_ERROR = String((error && error.stack) || error); running = false; return; }
-
-    if (reduce && !cam.on && s.flash === 0 && s.shake === 0 && s.sway === 0 && Math.abs(s.depth - s.shown) < 0.4) {
-      running = false;
-      return;
-    }
 
     requestAnimationFrame(loop);
   }
@@ -2790,11 +2779,6 @@ window.Art = (function () {
 
   function descendTo(metres, ms, onLand) {
     var target = Math.max(0, Math.min(MAX_DEPTH, metres));
-    if (reduce) {
-      setDepth(target);
-      if (onLand) { onLand(); }
-      return;
-    }
     cam.from = s.shown;
     cam.to = target;
     cam.start = performance.now();
@@ -2844,7 +2828,7 @@ window.Art = (function () {
     setPalettes: setPalettes,
     syncPalette: syncPalette,
     quality: function () { return quality; },
-    guard: function () { return { quality: quality, count: qCount, late: qLate, total: qTotal, warm: qWarm, avg: qCount ? qTotal / qCount : 0, reduce: reduce }; },
+    guard: function () { return { quality: quality, count: qCount, late: qLate, total: qTotal, warm: qWarm, avg: qCount ? qTotal / qCount : 0 }; },
     depth: function () { return s.shown; },
     zoneAt: zoneFor,
     world: function () { return { w: W, h: H, worldH: WORLD_H, tiles: 0, pxPerM: PX_PER_M }; }
@@ -2890,7 +2874,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=86";
+  var BANK_URL = "./bank.js?v=87";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
@@ -3489,9 +3473,6 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
 
   /* ---------- feel ---------- */
 
-  /* Never set from the system preference: the effects always play. */
-  var REDUCE = false;
-
   var soundOn = true;
   try { soundOn = localStorage.getItem("quirk.sound.v1") !== "off"; } catch (error) { soundOn = true; }
   var audioCtx = null;
@@ -3560,7 +3541,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   }
 
   function ripple(button, event) {
-    if (REDUCE || !button) { return; }
+    if (!button) { return; }
     var rect = button.getBoundingClientRect();
     var x = event && event.clientX ? event.clientX - rect.left : rect.width / 2;
     var y = event && event.clientY ? event.clientY - rect.top : rect.height / 2;
@@ -3573,7 +3554,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   }
 
   function burst(el, tint) {
-    if (REDUCE || !el) { return; }
+    if (!el) { return; }
     var card = document.querySelector("#screen-dive .card");
     if (!card) { return; }
     var r = el.getBoundingClientRect();
@@ -3598,7 +3579,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   }
 
   function sparks(fromEl, toEl, tint) {
-    if (REDUCE || !fromEl || !toEl) { return; }
+    if (!fromEl || !toEl) { return; }
     var card = document.querySelector("#screen-dive .card");
     if (!card) { return; }
     var a = fromEl.getBoundingClientRect();
@@ -3622,7 +3603,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
 
   function rollPoints(el, points, tier) {
     if (!el) { return; }
-    if (REDUCE || points === 0) { el.textContent = String(points); return; }
+    if (points === 0) { el.textContent = String(points); return; }
     var steps = [0.08, 0.18, 0.3, 0.42, 0.55, 0.64, 0.78, 0.88, 0.95, 1];
     var i = 0;
     el.textContent = "0";
@@ -3637,7 +3618,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
 
   function rollNumber(el, from, to, ms, tier) {
     if (!el) { return; }
-    if (REDUCE || from === to) { el.textContent = metres(to); return; }
+    if (from === to) { el.textContent = metres(to); return; }
     var steps = [0.06, 0.16, 0.28, 0.38, 0.53, 0.63, 0.76, 0.87, 0.94, 1];
     var i = 0;
     el.textContent = metres(from);
@@ -3661,7 +3642,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   }
 
   function sweep(card) {
-    if (!card || REDUCE) { return; }
+    if (!card) { return; }
     card.classList.remove("fx-sweep");
     void card.offsetWidth;
     card.classList.add("fx-sweep");
@@ -3671,7 +3652,6 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   function flash(card, tint) {
     if (!card) { return; }
     card.style.setProperty("--flash", tint);
-    if (REDUCE) { return; }
     card.classList.remove("fx-flash");
     void card.offsetWidth;
     card.classList.add("fx-flash");
@@ -3941,7 +3921,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     }
 
     /* a short beat, so the payoff lands; the field is already locked */
-    if (REDUCE) { reveal(); } else { window.setTimeout(reveal, 80); }
+    window.setTimeout(reveal, 80);
   }
 
   /* ---------- pass ---------- */
@@ -3984,7 +3964,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
       $("btn-next").focus();
     }
 
-    if (REDUCE) { reveal(); } else { window.setTimeout(reveal, 80); }
+    window.setTimeout(reveal, 80);
   }
 
   function exampleAnswer(question) {
@@ -4565,7 +4545,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     }, { passive: true });
     document.addEventListener("pointerup", function (event) {
       var button = event.target && event.target.closest ? event.target.closest(".btn") : null;
-      if (!button || REDUCE) { return; }
+      if (!button) { return; }
       button.classList.remove("fx-spring");
       void button.offsetWidth;
       button.classList.add("fx-spring");
