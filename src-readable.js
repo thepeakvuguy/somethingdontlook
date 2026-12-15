@@ -3749,7 +3749,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   var caveDepth = 0;
   var caveTap = { at: 0, x: 0, y: 0 };
   var caveTouch = { active: false, lastY: 0, startX: 0, startY: 0, startAt: 0 };
-  var secretSwipe = { active: false, x: 0, y: 0, done: false };
+  var secretSwipe = { active: false, x: 0, y: 0, done: false, lock: false };
   var caveDepthEl = $("cave-depth");
 
   function onStartScreen() {
@@ -3883,6 +3883,12 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     secretSwipe.done = false;
     secretSwipe.x = touch.clientX;
     secretSwipe.y = touch.clientY;
+    /* When the whole start card is on screen, a swipe has no scroll job:
+       hold the page still while the sequence is entered. On a short screen
+       the page keeps its normal scroll so Start stays reachable. */
+    var startBtn = $("btn-start");
+    var rect = startBtn && startBtn.getBoundingClientRect ? startBtn.getBoundingClientRect() : null;
+    secretSwipe.lock = !!(rect && rect.top >= 0 && rect.bottom <= window.innerHeight);
   }
 
   function readSecretSwipe(touch) {
@@ -3902,6 +3908,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
       secretSwipe.active = false;
       return;
     }
+    if (secretSwipe.lock && event.cancelable) { event.preventDefault(); }
     readSecretSwipe(event.touches[0]);
   }
 
@@ -4920,7 +4927,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     /* The secret start-screen sequence and its hidden cave view. */
     window.addEventListener("keydown", onSecretKey);
     window.addEventListener("touchstart", onSecretTouchStart, { passive: true });
-    window.addEventListener("touchmove", onSecretTouchMove, { passive: true });
+    document.body.addEventListener("touchmove", onSecretTouchMove, { passive: false });
     window.addEventListener("touchend", onSecretTouchEnd, { passive: true });
     window.addEventListener("touchcancel", onSecretTouchEnd, { passive: true });
 
