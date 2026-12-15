@@ -27,6 +27,8 @@ window.Art = (function () {
   };
 
   var cam = { from: 0, to: 0, start: 0, dur: 0, on: false, onLand: null };
+  var caveView = false;
+  var caveLead = 0;
 
   var quality = 0;
   var qCount = 0;
@@ -2678,7 +2680,7 @@ window.Art = (function () {
         if (land) { land(); }
       }
     } else {
-      s.shown += (s.depth - s.shown) * Math.min(1, dt / 180);
+      s.shown += (s.depth - s.shown) * Math.min(1, dt / (caveView ? 70 : 180));
       if (Math.abs(s.depth - s.shown) < 0.4) { s.shown = s.depth; }
     }
 
@@ -2718,7 +2720,7 @@ window.Art = (function () {
     lastCH = ch;
     W = nextW;
     H = Math.max(180, Math.floor(ch / k));
-    if (!s.leadTo) { s.leadTo = Math.round(H * 0.56); s.lead = s.leadTo; }
+    if (!caveView && !s.leadTo) { s.leadTo = Math.round(H * 0.56); s.lead = s.leadTo; }
 
     view.width = W;
     view.height = H;
@@ -2753,6 +2755,47 @@ window.Art = (function () {
     resize();
     window.addEventListener("resize", onResize);
     document.addEventListener("visibilitychange", wake);
+    wake();
+  }
+
+  /* Hidden cave view: the whole frame is cave art, no card overhead. The
+     camera sits at the top of the view, so depth 0 is the surface at the
+     top of the screen and 7,000 m is the lava floor. */
+  function enterCave(metres) {
+    if (!caveView) {
+      caveView = true;
+      caveLead = s.leadTo || Math.round(H * 0.56);
+    }
+    cam.on = false;
+    cam.onLand = null;
+    s.leadTo = 0;
+    s.lead = 0;
+    s.flash = 0;
+    s.shake = 0;
+    s.sway = 0;
+    s.dust = 0;
+    var at = clamp(metres || 0, 0, MAX_DEPTH);
+    s.depth = at;
+    s.shown = at;
+    buildVignette();
+    syncPalette();
+    wake();
+  }
+
+  function leaveCave() {
+    if (!caveView) { return; }
+    caveView = false;
+    s.leadTo = caveLead || Math.round(H * 0.56);
+    s.lead = s.leadTo;
+    buildVignette();
+    wake();
+  }
+
+  function caveAt(metres) {
+    if (!caveView) { return; }
+    s.depth = clamp(metres, 0, MAX_DEPTH);
+    cam.on = false;
+    cam.onLand = null;
     wake();
   }
 
@@ -2823,6 +2866,9 @@ window.Art = (function () {
     sway: sway,
     puff: puff,
     reset: reset,
+    enterCave: enterCave,
+    leaveCave: leaveCave,
+    caveAt: caveAt,
     onZone: function (fn) { zoneHandler = fn; },
     onPalette: function (fn) { paletteHandler = fn; },
     setPalettes: setPalettes,
@@ -2831,7 +2877,7 @@ window.Art = (function () {
     guard: function () { return { quality: quality, count: qCount, late: qLate, total: qTotal, warm: qWarm, avg: qCount ? qTotal / qCount : 0 }; },
     depth: function () { return s.shown; },
     zoneAt: zoneFor,
-    world: function () { return { w: W, h: H, worldH: WORLD_H, tiles: 0, pxPerM: PX_PER_M }; }
+    world: function () { return { w: W, h: H, worldH: WORLD_H, maxDepth: MAX_DEPTH, tiles: 0, pxPerM: PX_PER_M }; }
   };
 })();
 } catch (error) {
@@ -2874,7 +2920,7 @@ window.QUIRK = { pools: { a: makeBank(BANK.a), b: makeBank(BANK.b), c: makeBank(
   var STORE_KEY = "quirk.dive.v1";
   var FREE_KEY = "quirk.unlimited.v1";
   var PARTIAL_KEY = "quirk.partial.v1";
-  var BANK_URL = "./bank.js?v=89";
+  var BANK_URL = "./bank.js?v=90";
   var ZONE_IDS = ["entrance", "moss", "dark", "crystal", "rift"];
   var PALETTE_TOKENS = ["panel", "ink", "dim", "accent", "accent-2", "btn", "btn-hover", "btn-ink", "input", "placeholder", "warn", "line", "rule", "glow", "disabled", "disabled-ink", "hot", "spent"];
   var palettes = null;
@@ -3683,6 +3729,263 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     window.setTimeout(function () { card.classList.remove("fx-flash"); }, 160);
   }
 
+  /* ---------- hidden cave view ---------- */
+
+  /* On the start screen only: up, up, down, down, left, right, left, right.
+     Arrow keys or phone swipes enter it. Nothing shows until the last step,
+     and arrow keys never scroll the page. The cave then fills the screen and
+     the player walks its full depth with one small readout. */
+  var CAVE_SEQ = ["up", "up", "down", "down", "left", "right", "left", "right"];
+  var CAVE_FAIL = [0, 1, 0, 0, 0, 0, 0, 0]; /* longest border of each prefix */
+  var CAVE_MAX = 7000;
+  var CAVE_STEP = 150;
+  var CAVE_SWIPE = 24;
+  var secretAt = 0;
+  var caveMode = false;
+  var caveDepth = 0;
+  var caveTap = { at: 0, x: 0, y: 0 };
+  var caveTouch = { active: false, lastY: 0, startX: 0, startY: 0, startAt: 0 };
+  var secretSwipe = { active: false, x: 0, y: 0, done: false };
+  var caveDepthEl = $("cave-depth");
+
+  function onStartScreen() {
+    return !caveMode && !screens.start.classList.contains("hidden");
+  }
+
+  function caveMax() {
+    var world = window.Art && window.Art.world ? window.Art.world() : null;
+    return world && world.maxDepth ? world.maxDepth : CAVE_MAX;
+  }
+
+  /* CSS pixels per metre on this screen, so wheel and drag move the
+     picture with the hand. */
+  function caveScale() {
+    var canvas = $("cave");
+    var world = window.Art && window.Art.world ? window.Art.world() : null;
+    if (!canvas || !world || !world.w || !world.pxPerM) { return 0.75; }
+    var ratio = (canvas.clientWidth || 0) / world.w;
+    return ratio > 0 ? ratio * world.pxPerM : world.pxPerM;
+  }
+
+  function showCaveDepth() {
+    if (!caveDepthEl) { return; }
+    caveDepthEl.textContent = metres(Math.round(caveDepth / 10) * 10);
+  }
+
+  function setCaveDepth(value) {
+    var max = caveMax();
+    caveDepth = Math.max(0, Math.min(max, value));
+    showCaveDepth();
+    if (window.Art && window.Art.caveAt) { window.Art.caveAt(caveDepth); }
+  }
+
+  function moveCave(delta) {
+    if (!caveMode || !delta) { return; }
+    setCaveDepth(caveDepth + delta);
+  }
+
+  /* Stray arrows never block the full sequence: a wrong arrow falls back to
+     the longest start of the sequence that still fits what was typed. */
+  function feedSecret(dir) {
+    if (caveMode) { return; }
+    while (secretAt > 0 && CAVE_SEQ[secretAt] !== dir) {
+      secretAt = CAVE_FAIL[secretAt - 1];
+    }
+    if (CAVE_SEQ[secretAt] === dir) { secretAt += 1; }
+    if (secretAt === CAVE_SEQ.length) {
+      secretAt = 0;
+      openCave();
+    }
+  }
+
+  function openCave() {
+    if (caveMode || !onStartScreen()) { return; }
+    /* Stop every clock and any dive. Nothing is saved or rewritten. */
+    window.clearInterval(run.tick);
+    window.clearTimeout(run.timeout);
+    window.clearInterval(countTimer);
+    window.clearTimeout(refuseTimer);
+    run.phase = "idle";
+    pendingStart = false;
+    secretAt = 0;
+    caveMode = true;
+    caveDepth = 0;
+    caveTap.at = 0;
+    caveTouch.active = false;
+    document.body.classList.add("cave-mode");
+    bindCaveEvents();
+    if (window.Art && window.Art.enterCave) { window.Art.enterCave(0); }
+    setCaveDepth(0);
+    window.scrollTo(0, 0);
+  }
+
+  function closeCave() {
+    if (!caveMode) { return; }
+    caveMode = false;
+    secretAt = 0;
+    caveTouch.active = false;
+    unbindCaveEvents();
+    document.body.classList.remove("cave-mode");
+    if (window.Art && window.Art.leaveCave) { window.Art.leaveCave(); }
+    if (window.Art) { window.Art.reset(); }
+    caveDepth = 0;
+    window.scrollTo(0, 0);
+    hideBankNote();
+    show("start");
+    setMode(MODE);
+    checkForUpdate();
+  }
+
+  function onSecretKey(event) {
+    var key = event.key;
+    if (!key) { return; }
+    if (event.altKey || event.ctrlKey || event.metaKey) { return; }
+    if (caveMode) {
+      if (key === "Escape") {
+        event.preventDefault();
+        closeCave();
+        return;
+      }
+      if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight") {
+        event.preventDefault();
+        if (key === "ArrowUp") { moveCave(-CAVE_STEP); }
+        else if (key === "ArrowDown") { moveCave(CAVE_STEP); }
+      }
+      return;
+    }
+    if (!onStartScreen()) { return; }
+    var dir = key === "ArrowUp" ? "up"
+      : key === "ArrowDown" ? "down"
+      : key === "ArrowLeft" ? "left"
+      : key === "ArrowRight" ? "right" : "";
+    if (!dir) { return; }
+    event.preventDefault();
+    if (event.repeat) { return; }
+    feedSecret(dir);
+  }
+
+  /* Phone swipes on the start screen. One swipe per touch, read once the
+     finger passes the threshold. */
+  function onSecretTouchStart(event) {
+    if (!onStartScreen() || event.touches.length !== 1) {
+      secretSwipe.active = false;
+      return;
+    }
+    var touch = event.touches[0];
+    secretSwipe.active = true;
+    secretSwipe.done = false;
+    secretSwipe.x = touch.clientX;
+    secretSwipe.y = touch.clientY;
+  }
+
+  function readSecretSwipe(touch) {
+    if (!secretSwipe.active || secretSwipe.done) { return; }
+    var dx = touch.clientX - secretSwipe.x;
+    var dy = touch.clientY - secretSwipe.y;
+    var ax = dx < 0 ? -dx : dx;
+    var ay = dy < 0 ? -dy : dy;
+    if (ax < CAVE_SWIPE && ay < CAVE_SWIPE) { return; }
+    secretSwipe.done = true;
+    if (ax > ay) { feedSecret(dx > 0 ? "right" : "left"); }
+    else { feedSecret(dy > 0 ? "down" : "up"); }
+  }
+
+  function onSecretTouchMove(event) {
+    if (!onStartScreen() || event.touches.length !== 1) {
+      secretSwipe.active = false;
+      return;
+    }
+    readSecretSwipe(event.touches[0]);
+  }
+
+  function onSecretTouchEnd(event) {
+    if (secretSwipe.active && onStartScreen() && !secretSwipe.done &&
+        event.changedTouches && event.changedTouches.length === 1) {
+      readSecretSwipe(event.changedTouches[0]);
+    }
+    secretSwipe.active = false;
+  }
+
+  /* Cave view controls: wheel and drag move the view, double tap or double
+     click leaves, and Escape does the same from the keyboard. */
+  function onCaveWheel(event) {
+    if (!caveMode || event.ctrlKey) { return; }
+    event.preventDefault();
+    var unit = event.deltaMode === 1 ? 16 : (event.deltaMode === 2 ? window.innerHeight : 1);
+    var px = event.deltaY * unit;
+    if (px) { moveCave(px / caveScale()); }
+  }
+
+  function onCaveTouchStart(event) {
+    if (event.touches.length !== 1) {
+      caveTouch.active = false;
+      return;
+    }
+    var touch = event.touches[0];
+    caveTouch.active = true;
+    caveTouch.lastY = touch.clientY;
+    caveTouch.startX = touch.clientX;
+    caveTouch.startY = touch.clientY;
+    caveTouch.startAt = Date.now();
+  }
+
+  function onCaveTouchMove(event) {
+    if (!caveTouch.active || event.touches.length !== 1) { return; }
+    if (event.cancelable) { event.preventDefault(); }
+    var touch = event.touches[0];
+    var dy = caveTouch.lastY - touch.clientY;
+    caveTouch.lastY = touch.clientY;
+    if (dy) { moveCave(dy / caveScale()); }
+  }
+
+  function onCaveTouchEnd(event) {
+    if (!caveTouch.active) { return; }
+    caveTouch.active = false;
+    /* No button lives in this view; stop the tap from clicking what comes back. */
+    if (event.cancelable) { event.preventDefault(); }
+    var touch = event.changedTouches && event.changedTouches[0];
+    if (!touch) { return; }
+    var dx = touch.clientX - caveTouch.startX;
+    var dy = touch.clientY - caveTouch.startY;
+    var moved = Math.abs(dx) + Math.abs(dy);
+    if (moved > 12 || Date.now() - caveTouch.startAt > 350) { return; }
+    var now = Date.now();
+    if (now - caveTap.at < 400 && Math.abs(touch.clientX - caveTap.x) < 48 && Math.abs(touch.clientY - caveTap.y) < 48) {
+      caveTap.at = 0;
+      closeCave();
+    } else {
+      caveTap.at = now;
+      caveTap.x = touch.clientX;
+      caveTap.y = touch.clientY;
+    }
+  }
+
+  function onCaveTouchCancel() {
+    caveTouch.active = false;
+  }
+
+  function onCaveDoubleClick() {
+    closeCave();
+  }
+
+  function bindCaveEvents() {
+    window.addEventListener("wheel", onCaveWheel, { passive: false });
+    window.addEventListener("touchstart", onCaveTouchStart, { passive: true });
+    window.addEventListener("touchmove", onCaveTouchMove, { passive: false });
+    window.addEventListener("touchend", onCaveTouchEnd, { passive: false });
+    window.addEventListener("touchcancel", onCaveTouchCancel, { passive: true });
+    window.addEventListener("dblclick", onCaveDoubleClick);
+  }
+
+  function unbindCaveEvents() {
+    window.removeEventListener("wheel", onCaveWheel);
+    window.removeEventListener("touchstart", onCaveTouchStart);
+    window.removeEventListener("touchmove", onCaveTouchMove);
+    window.removeEventListener("touchend", onCaveTouchEnd);
+    window.removeEventListener("touchcancel", onCaveTouchCancel);
+    window.removeEventListener("dblclick", onCaveDoubleClick);
+  }
+
   /* ---------- round ---------- */
 
   function start() {
@@ -4394,6 +4697,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   }
 
   function applyUpdate() {
+    if (caveMode) { return; }
     if (!updateReady || updateReloading) { return; }
     if (run.phase === "idle" || (run.phase === "done" && run.saved)) {
       reloadForUpdate();
@@ -4486,6 +4790,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   }
 
   function onBankReady() {
+    if (caveMode) { hideBankNote(); return; }
     setDay();
     $("dive-label").textContent = "Dive #" + DIVE_NO;
 
@@ -4605,6 +4910,13 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     $("btn-other").addEventListener("click", switchMode);
     $("btn-stop").addEventListener("click", function (event) { chime("next"); stopRun(); });
 
+    /* The secret start-screen sequence and its hidden cave view. */
+    window.addEventListener("keydown", onSecretKey);
+    window.addEventListener("touchstart", onSecretTouchStart, { passive: true });
+    window.addEventListener("touchmove", onSecretTouchMove, { passive: true });
+    window.addEventListener("touchend", onSecretTouchEnd, { passive: true });
+    window.addEventListener("touchcancel", onSecretTouchEnd, { passive: true });
+
     var shareBtn = $("btn-share");
     if (shareBtn) {
       var shareLabel = document.createElement("span");
@@ -4682,6 +4994,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     }
 
     function releaseDay() {
+      if (caveMode) { return; }
       if (!bankReady) { return; }
       if (run.free) { return; }
       if (dayKey() === loadedDay) { return; }

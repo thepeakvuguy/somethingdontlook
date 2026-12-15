@@ -7,12 +7,12 @@
 <meta name="description" content="QUIRK is a free daily guessing game. Seven questions, 25 seconds to answer each one, and the rarest answer wins.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%230b0908'/%3E%3Crect x='3' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='11' y='2' width='2' height='2' fill='%23f2b544'/%3E%3Crect x='2' y='4' width='12' height='8' fill='%23f2b544'/%3E%3Crect x='4' y='6' width='8' height='4' fill='%23ffe9a8'/%3E%3Crect x='5' y='7' width='2' height='2' fill='%237a4a12'/%3E%3Crect x='9' y='7' width='2' height='2' fill='%237a4a12'/%3E%3C/svg%3E">
 <meta name="theme-color" content="#1e150e">
-<link rel="preload" href="./fonts/ps2p.woff2?v=89" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="./fonts/pixelify.woff2?v=89" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/ps2p.woff2?v=90" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/pixelify.woff2?v=90" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face {
   font-family: "Press Start 2P";
-  src: url("./fonts/ps2p.woff2?v=89") format("woff2");
+  src: url("./fonts/ps2p.woff2?v=90") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -20,7 +20,7 @@
 
 @font-face {
   font-family: "Pixelify Sans";
-  src: url("./fonts/pixelify.woff2?v=89") format("woff2");
+  src: url("./fonts/pixelify.woff2?v=90") format("woff2");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -828,14 +828,38 @@ body.is-free .mode-tag { display: inline; }
 }
 .sound[aria-pressed="true"] { color: var(--accent); }
 
+/* Hidden cave view: every menu and HUD piece goes, the cave fills the
+   screen, and one small depth readout stays. */
+body.cave-mode .shell { display: none !important; }
+body.cave-mode, body.cave-mode #cave { touch-action: none; }
+.cave-depth {
+  display: none;
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  padding: 8px 12px;
+  border: 4px solid #000;
+  background: var(--panel, #1e150e);
+  color: var(--accent-2, #ffe3a8);
+  font-family: var(--pixel);
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: .06em;
+  pointer-events: none;
+  box-shadow: inset 0 4px 0 var(--line, #3a2d1c), 0 4px 0 rgba(0, 0, 0, .5);
+}
+body.cave-mode .cave-depth { display: block; }
+
 </style>
 <noscript><style>#btn-start { display: none; }</style></noscript>
-<script defer src="./app.js?v=89"></script>
+<script defer src="./app.js?v=90"></script>
 </head>
 <body>
 
 <canvas id="cave" aria-hidden="true"></canvas>
 <div class="scanlines" aria-hidden="true"></div>
+<div class="cave-depth" id="cave-depth">0 m</div>
 
 <main class="shell">
 
@@ -947,7 +971,7 @@ body.is-free .mode-tag { display: inline; }
       if (window.__QUIRK_BANK_STARTED) { return; }
       window.__QUIRK_BANK_STARTED = true;
       var script = document.createElement("script");
-      script.src = "./bank.js?v=89";
+      script.src = "./bank.js?v=90";
       script.async = true;
       script.onload = function () { window.__QUIRK_EARLY_BANK_FAILED = false; };
       script.onerror = function () {
