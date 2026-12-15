@@ -3885,10 +3885,12 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     secretSwipe.y = touch.clientY;
     /* When the whole start card is on screen, a swipe has no scroll job:
        hold the page still while the sequence is entered. On a short screen
-       the page keeps its normal scroll so Start stays reachable. */
-    var startBtn = $("btn-start");
-    var rect = startBtn && startBtn.getBoundingClientRect ? startBtn.getBoundingClientRect() : null;
-    secretSwipe.lock = !!(rect && rect.top >= 0 && rect.bottom <= window.innerHeight);
+       or with a warning note showing, the page keeps its normal scroll so
+       every message and Start stay reachable. */
+    var startRect = screens.start ? screens.start.getBoundingClientRect() : null;
+    var warnEl = $("warn-note");
+    var warnOn = !!(warnEl && !warnEl.hidden);
+    secretSwipe.lock = !!(startRect && startRect.top >= 0 && startRect.bottom <= window.innerHeight && !warnOn);
   }
 
   function readSecretSwipe(touch) {
