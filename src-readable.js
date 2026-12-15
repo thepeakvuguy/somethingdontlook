@@ -3746,6 +3746,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
   var CAVE_SWIPE = 24;
   var secretAt = 0;
   var caveMode = false;
+  var bankWhileCave = false;
   var caveDepth = 0;
   var caveTap = { at: 0, x: 0, y: 0 };
   var caveTouch = { active: false, lastY: 0, startX: 0, startY: 0, startAt: 0 };
@@ -3837,6 +3838,14 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     caveDepth = 0;
     if (caveDepthEl) { caveDepthEl.textContent = "0 m"; }
     window.scrollTo(0, 0);
+    var bankCameLate = bankWhileCave;
+    bankWhileCave = false;
+    if (bankCameLate && bankReady) {
+      /* The bank landed while the cave hid the menus. Finish the normal
+         home routing now: saved daily card, partial dive, or start. */
+      resumeAfterBank();
+      return;
+    }
     hideBankNote();
     show("start");
     setMode(MODE);
@@ -4805,8 +4814,10 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     ask();
   }
 
-  function onBankReady() {
-    if (caveMode) { hideBankNote(); return; }
+  /* The normal home routing once the bank is here: saved daily, partial
+     dive, queued start, or the start screen. Used at bank load and when a
+     late bank finishes during the hidden cave view. */
+  function resumeAfterBank() {
     setDay();
     $("dive-label").textContent = "Dive #" + DIVE_NO;
 
@@ -4833,6 +4844,15 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     setMode(MODE);
     if (window.Art) { window.Art.reset(); }
     checkForUpdate();
+  }
+
+  function onBankReady() {
+    if (caveMode) {
+      bankWhileCave = true;
+      hideBankNote();
+      return;
+    }
+    resumeAfterBank();
   }
 
   function loadBank() {
