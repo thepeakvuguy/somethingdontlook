@@ -830,6 +830,8 @@ body.is-free .mode-tag { display: inline; }
 
 /* Hidden cave view: every menu and HUD piece goes, the cave fills the
    screen, and one small depth readout stays. */
+html.cave-mode { scrollbar-gutter: auto; overflow: hidden; }
+body.cave-mode { background: #060504; }
 body.cave-mode .shell { display: none !important; }
 body.cave-mode, body.cave-mode #cave { touch-action: none; }
 .cave-depth {

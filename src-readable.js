@@ -2777,6 +2777,9 @@ window.Art = (function () {
     var at = clamp(metres || 0, 0, MAX_DEPTH);
     s.depth = at;
     s.shown = at;
+    /* The page hides its scrollbar gutter for this view, so the cave gains
+       the full screen width. Pick that width up at once. */
+    resize();
     buildVignette();
     syncPalette();
     wake();
@@ -2787,6 +2790,7 @@ window.Art = (function () {
     caveView = false;
     s.leadTo = caveLead || Math.round(H * 0.56);
     s.lead = s.leadTo;
+    resize();
     buildVignette();
     wake();
   }
@@ -3812,6 +3816,7 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     caveDepth = 0;
     caveTap.at = 0;
     caveTouch.active = false;
+    document.documentElement.classList.add("cave-mode");
     document.body.classList.add("cave-mode");
     bindCaveEvents();
     if (window.Art && window.Art.enterCave) { window.Art.enterCave(0); }
@@ -3825,10 +3830,12 @@ var ROTATION = [[80,153,87,92,10,29,28],[82,18,135,64,36,61,12],[145,69,30,136,7
     secretAt = 0;
     caveTouch.active = false;
     unbindCaveEvents();
+    document.documentElement.classList.remove("cave-mode");
     document.body.classList.remove("cave-mode");
     if (window.Art && window.Art.leaveCave) { window.Art.leaveCave(); }
     if (window.Art) { window.Art.reset(); }
     caveDepth = 0;
+    if (caveDepthEl) { caveDepthEl.textContent = "0 m"; }
     window.scrollTo(0, 0);
     hideBankNote();
     show("start");
